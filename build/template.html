@@ -351,7 +351,7 @@ a{color:var(--gold2)}
 
     <div class="pane" id="pane-print" role="tabpanel">
       <h2>3D print</h2>
-      <p class="tip small">Download an STL of the whole mountain, or of one section you choose, to print. Routes stand up as smooth, rounded ridges you can see and feel. The terrain surface itself is plain, with no risk texture. Preview print shows the exact model on the map before you download it.</p>
+      <p class="tip small">Download an STL of the whole mountain, or of one section you choose, to print. The print is terrain only; tick Add raised routes to add routes as smooth, rounded ridges you can see and feel. The terrain surface itself is plain, with no risk texture. Preview print shows the exact model on the map before you download it.</p>
       <div class="card">
         <div class="small" style="color:var(--gold2)">Print area</div>
         <div class="rowf" style="margin-top:6px">
@@ -365,9 +365,12 @@ a{color:var(--gold2)}
           <input type="range" id="printV" min="1" max="3" step="0.1" value="1.5" style="flex:1;min-width:80px" aria-describedby="printVV"><span class="small" id="printVV" style="min-width:34px;text-align:right">1.5×</span></div>
         <div class="muted small" id="printDims" style="margin-top:6px"></div>
         <div class="muted small" id="printNote" style="margin-top:6px"></div>
-        <div class="small" style="margin-top:10px;color:var(--gold2)">Raised routes</div>
+        <label class="small rowf" style="margin-top:10px;gap:6px;cursor:pointer"><input type="checkbox" id="printRoutesOn"> Add raised routes</label>
+        <div id="printRtBox" hidden>
+        <div class="small" style="margin-top:8px;color:var(--gold2)">Raised routes</div>
         <div id="printList" style="margin-top:4px"></div>
         <div class="tip muted small" style="margin-top:6px">Select a route in the Routes tab to add it. Your drawn routes and the safest route are included when they exist. With a section chosen, only routes that cross it are shown, trimmed at its edge.</div>
+        </div>
         <div class="rowf" style="margin-top:12px"><button class="btn" id="printBtn">Download STL</button><button class="btn ghost" id="pvBtn">Preview print</button></div>
         <div class="small" id="printMsg" style="margin-top:8px"></div>
       </div>
@@ -470,7 +473,7 @@ a{color:var(--gold2)}
       <p>Classes: Low &lt; 14, Moderate 14–31, Considerable 31–55, High 55–78, Extreme ≥ 78.</p>
       <p><b>Slope angle factor.</b> The slope angle of each 30 m cell scales the risk directly, on top of the release-area term: ×0.4 under 20°, rising to ×0.9 at 30°, ×1.2 at 35° and ×1.3 from 38° to 45°, then easing to ×1.0 at 55° and steeper. Avalanche courses teach that most slab avalanches start on slopes of about 30° to 45°; the factor values themselves are our choice, not from a published source. Cells in runout zones keep at least ×1.0, because avalanches stop on gentle ground and a flat valley floor under big slopes is not safe. Mouse over the map to see the factor for a cell.</p>
       <h2>3D print</h2>
-      <p>The STL is built in the browser from the same elevation data at about 0.4 mm spacing, with heights exaggerated 1.5 times. Routes are smooth rounded ridges 2.2 mm tall. The terrain has no risk texture and there is no legend strip. The model is watertight with a flat base.</p>
+      <p>The STL is built in the browser from the same elevation data at about 0.4 mm spacing, with heights exaggerated 1.5 times. Routes are left off by default; when added they are smooth rounded ridges 2.2 mm tall. The terrain has no risk texture and there is no legend strip. The model is watertight with a flat base.</p>
       <h2>Route scoring</h2>
       <p>Routes are sampled every 15 m. <b>Route score = 0.55 × 90th percentile + 0.45 × maximum</b>, so one serious crux can't be averaged away by long safe sections. Cruxes are continuous stretches at Considerable or above.</p>
       <h2>Safest route</h2>
@@ -1158,6 +1161,7 @@ function areaStats(B){
   return AS={key,lo,hi};
 }
 function printRoutes(){
+  if(!document.getElementById('printRoutesOn')?.checked) return [];
   const list=[...ROUTES,...S.userRoutes,...(S.safe?[S.safe]:[])];
   if(S.selected&&S.selected.kind==='run') list.push(S.selected);
   return list;
@@ -1165,21 +1169,23 @@ function printRoutes(){
 function printUI(){
   const host=document.getElementById('printList'); if(!host) return;
   schedulePreview();
+  const rOn=document.getElementById('printRoutesOn').checked; document.getElementById('printRtBox').hidden=!rOn;
   const B=printBox(), all=printRoutes(), shown=PA?all.filter(R=>routeInBox(R,B)):all;
   host.innerHTML=(shown.length?shown.map(R=>`<div class="small">· ${R.name}${R.kind==='run'?' (selected run)':''}</div>`).join(''):'<div class="small muted">None in this area.</div>')+
     (PA&&all.length>shown.length?`<div class="muted small">${all.length-shown.length} more outside this area, not printed.</div>`:'');
   const w=+document.getElementById('printW').value, vex=+document.getElementById('printV').value||PRINT.vex;
   PRINT.vex=vex; document.getElementById('printVV').textContent=vex.toFixed(1)+'×';
   const st=areaStats(B), kmW=B.w*G.res/1000, kmH=B.h*G.res/1000, mmPerM=w/(B.w*G.res);
-  const dep=w*B.h/B.w, tall=PRINT.base+(st.hi-st.lo)*mmPerM*vex+PRINT.ridgeH;
+  const dep=w*B.h/B.w, tall=PRINT.base+(st.hi-st.lo)*mmPerM*vex+(rOn?PRINT.ridgeH:0);
   const fm=n=>Math.round(n).toLocaleString('en-CA');
   document.getElementById('areaInfo').textContent=(PA?'Section: ':'Whole mountain: ')+`${kmW.toFixed(1)} × ${kmH.toFixed(1)} km, ${fm(st.lo)} to ${fm(st.hi)} m.`+
     (PA&&Math.min(kmW,kmH)<1?' Small area: the elevation data has 30 m cells, so surfaces look blocky below about 1 km.':'');
   document.getElementById('printDims').textContent=`${w} × ${Math.round(dep)} mm footprint, up to about ${Math.round(tall)} mm tall. Horizontal scale 1:${fm(B.w*G.res/w*1000)}.`+(tall>200?' That is taller than many printer beds. Lower the height exaggeration or choose a larger area.':'');
-  document.getElementById('printNote').textContent=`Heights are exaggerated ${vex.toFixed(1)} times on a ${PRINT.base} mm base. Route ridges are ${2*PRINT.ridgeR} mm wide and ${PRINT.ridgeH} mm tall. A 0.4 mm nozzle at 0.12 to 0.2 mm layers works well.`;
+  document.getElementById('printNote').textContent=`Heights are exaggerated ${vex.toFixed(1)} times on a ${PRINT.base} mm base.${rOn?` Route ridges are ${2*PRINT.ridgeR} mm wide and ${PRINT.ridgeH} mm tall.`:' Terrain only, no routes.'} A 0.4 mm nozzle at 0.12 to 0.2 mm layers works well.`;
   document.getElementById('areaAll').disabled=!PA;
   document.getElementById('areaBtn').textContent=S.mode==='area'?'Done':(PA?'Redraw area':'Select area on map');
 }
+document.getElementById('printRoutesOn').addEventListener('change',()=>printUI());
 function legendDepth(w){ return 0; }
 function buildPrintGrid(widthMM){
   const P=PRINT, B=printBox(), Wmm=widthMM, Dmm=widthMM*B.h/B.w, vex=+document.getElementById('printV').value||P.vex;
