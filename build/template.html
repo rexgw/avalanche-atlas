@@ -2136,7 +2136,7 @@ document.querySelectorAll('#wSeg button').forEach(b=>b.onclick=async()=>{
     catch(e){ msg.textContent=e.message; btns.forEach(x=>x.disabled=false); return; }
     btns.forEach(x=>x.disabled=false);
   }
-  msg.textContent=''; R.safety=v; R.name=R.base+(v?` (${v}% safety)`:'');
+  msg.textContent=''; R.safety=v; R.w=null; R.name=R.base+(v?` (${v}% safety)`:'');  // R.w: cached 3D line, rebuilt from the new R.g
   R.note=v?`Created on the map. ${v}% safety: each leg between your points rerouted by A* search on the current risk map. Check it against real terrain, cornices and crevasses before trusting it.`:'Created on the map. 0% safety: straight lines between your points.';
   routeListUI(); renderAssess(); drawRoutes();
 });
