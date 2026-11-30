@@ -313,7 +313,7 @@ a{color:var(--gold2)}
       <h2>Ski and snowboard runs</h2>
       <div class="card">
         <div class="rowf"><div class="seg" id="mtnSeg"><button data-m="all" class="on">Both</button><button data-m="Whistler">Whistler</button><button data-m="Blackcomb">Blackcomb</button></div>
-          <label class="sr" for="runSort">Sort runs</label><select id="runSort"><option value="risk">Highest risk first</option><option value="name">A to Z</option></select></div>
+          <label class="sr" for="runSort">Sort runs</label><select id="runSort"><option value="low" selected>Lowest risk first</option><option value="risk">Highest risk first</option><option value="name">A to Z</option></select></div>
         <div class="rowf" style="margin-top:8px"><label class="sr" for="runQ">Search runs</label><input type="search" class="searchin" id="runQ" placeholder="Search runs"><span class="muted small" id="runCount"></span></div>
         <div class="tip muted small" style="margin-top:8px">Tap a run on the map or in the list to score it. Ski patrol does avalanche control on open runs, so the score shows the slope as if it were uncontrolled.</div>
       </div>
@@ -322,7 +322,10 @@ a{color:var(--gold2)}
 
       <h2>Plan a route</h2>
       <div class="card">
-        <div class="tip muted small" style="margin-bottom:8px">Press Create a route, then tap the map for each point of the route, in order. Press Finish route to score it as drawn (0% safety, straight lines between your points). Then pick a safety option: 25 to 100% reroute each leg between your points around higher-risk terrain, and the route is scored again. You can also upload a GPX track. Your routes can be removed from the list (✕), from their assessment, or all at once here.</div>
+        <div class="tip muted small" style="margin-bottom:8px">Pick Hiking or Downhill skiing. Hiking routes can go up and down. Downhill skiing routes can only go downhill: they may rise at most 25 m above the lowest point already reached. Press Create a route, then tap the map for each point of the route, in order. Press Finish route to score it as drawn (0% safety, straight lines between your points). Then pick a safety option: 25 to 100% reroute each leg between your points around higher-risk terrain, and the route is scored again. You can also upload a GPX track. Your routes can be removed from the list (✕), from their assessment, or all at once here.</div>
+        <div class="small" id="actLabel" style="color:var(--gold2)">Activity</div>
+        <div class="seg" id="actSeg" role="group" aria-labelledby="actLabel" style="margin:4px 0 10px"><button type="button" data-a="hike" class="on" aria-pressed="true">Hiking</button><button type="button" data-a="ski" aria-pressed="false">Downhill skiing</button></div>
+        <div class="muted small" id="actNote" style="margin:-4px 0 10px"></div>
         <div class="rowf">
           <button class="btn sm" id="drawBtn">Create a route</button>
           <label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label>
@@ -452,7 +455,7 @@ a{color:var(--gold2)}
       <div class="small" id="accBox"></div>
       <h2>Exposure time</h2>
       <ul>
-        <li>Travel time uses the Munter calculation: 1 km of distance or 100 m of climb or descent is one unit, at 4 units an hour uphill and 6 downhill, or half that in deep snow or on snowshoes.</li>
+        <li>Travel time uses the Munter calculation: 1 km of distance or 100 m of climb or descent is one unit, at 4 units an hour uphill and 6 downhill, or half that in deep snow or on snowshoes. Routes you create as Downhill skiing use 10 units an hour downhill (5 in deep snow), the Munter ski descent rate given by Backcountry Access. Downhill skiing routes may rise at most 25 m above the lowest point already reached; the safest-line search follows the same limit.</li>
         <li>Minutes in start zones (release potential above 0.45) and under slopes (runout reach 0.25 or more) are added up. Risk-weighted exposure multiplies each minute by the score at that spot.</li>
         <li>Warming: on the selected day, when the hourly air temperature at that elevation is above 0 °C and the sun is out, the score on sunny slopes is raised by up to 1.8×. This rule is a simplification; the test checks the daily version against days Avalanche Canada listed wet avalanche problems.</li>
       </ul>
@@ -5182,7 +5185,7 @@ const S = {
     {type:'wind', bands:{alp:1,tl:1,btl:0}, asp:[1,1,1,0,0,0,0,0], like:2, size:2}],
   wx:{hn24:15, hn72:35, wind:35, windDir:5, temp:-6, fl:900},
   source:'example', dangerFrom:'example', layer:'risk', mode:'inspect',
-  draw:[], start:null, end:null, selected:null, userRoutes:[], safe:null, showRuns:true, preview:false, mtn:'all', runQ:'', runSort:'risk', runShown:25
+  act:'hike', riseAt:null, draw:[], start:null, end:null, selected:null, userRoutes:[], safe:null, showRuns:true, preview:false, mtn:'all', runQ:'', runSort:'low', runShown:25
 };
 
 /* ---------------- data decode ---------------- */
@@ -5566,6 +5569,7 @@ function drawOverlay(){
   if(PA&&(S.mode==='area'||document.getElementById('pane-print').classList.contains('on'))) drawArea();
   const dot=(g,fill,rad,stroke)=>{const s=gridScreen(g[0],g[1]); if(!s)return; octx.beginPath(); octx.arc(s[0],s[1],rad,0,7); octx.fillStyle=fill; octx.fill(); if(stroke){octx.strokeStyle=stroke; octx.lineWidth=2; octx.stroke();}};
   if(S.mode==='draw'||S.draw.length) S.draw.forEach(p=>dot(p,'#7B2CBF',4.5,'#fff'));
+  if(S.riseAt) dot(S.riseAt,'#E5252F',7,'#fff');
   if(hoverPt) dot(hoverPt,'#fff',6,'#14182F');
   // compass needle points to north on screen
   const t=R3.controls.target, a=toScreen(t.x,t.y,t.z), b=toScreen(t.x,t.y,t.z-1);
@@ -5692,7 +5696,10 @@ function onTap(sx,sy,ptype){
   if(!R3||S.preview) return;
   if(S.mode!=='inspect'){
     const g=pickTerrain(sx,sy); if(!g) return;
-    if(S.mode==='draw'){S.draw.push(g); updDraw(); drawRoutes(); return;}
+    if(S.mode==='draw'){
+      if(S.act==='ski'&&S.draw.length){ const lo=Math.min(...S.draw.map(elevAt)), z=elevAt(g);
+        if(z-lo>RISE_MAX){ document.getElementById('routeErr').textContent=`Point ${S.draw.length+1} is ${Math.round(z-lo)} m higher than the lowest point before it. Downhill skiing allows ${RISE_MAX} m at most.`; return; } }
+      document.getElementById('routeErr').textContent=''; S.draw.push(g); updDraw(); drawRoutes(); return;}
     if(S.mode==='start'){S.start=g; setMode('inspect'); updSE(); dirty=true; return;}
     if(S.mode==='end'){S.end=g; setMode('inspect'); updSE(); dirty=true; return;}
   }
@@ -6742,13 +6749,15 @@ function assessArea(R){
    Munter: 1 km horizontal or 100 m up/down = 1 unit; units per hour = 4 up, 6 down (normal), half that in deep snow.
    Start zone = release potential > 0.45 and runout = runout reach >= 0.25: the same cut-offs the terrain build uses. */
 const PACE={normal:{up:4,down:6}, deep:{up:2,down:3}};
+/* downhill skiing descent: Munter 10 units an hour (Backcountry Access, 'How to calculate your backcountry touring time'); halved in deep snow like the hiking rates */
+const SKI_DOWN={normal:10, deep:5};
 function hourIndexMap(){
   if(!SEASON||!SEASON.I) return null;
   if(SEASON._hm) return SEASON._hm;
   const m={}; SEASON.I.h.time.forEach((t,k)=>m[t.slice(0,13)]=k); SEASON._hm=m; return m;
 }
-function exposure(sm){
-  const pace=PACE[document.getElementById('paceSel')?.value||'normal'];
+function exposure(sm,act){
+  const pk=document.getElementById('paceSel')?.value||'normal', pace=act==='ski'?{up:PACE[pk].up,down:SKI_DOWN[pk]}:PACE[pk];
   const st=(document.getElementById('startTime')?.value||'07:00').split(':').map(Number);
   const date=(PLAN&&PLAN.date)||(SEASON&&SEASON.endDate)||S.endDate||todayLocal();
   const t0=Date.parse(date+'T00:00:00Z')+(st[0]*60+st[1])*60e3; // wall-clock time in Mountain time, kept as a UTC-style label
@@ -6804,7 +6813,7 @@ function assessRoute(R){
   if(cur)cr.push(cur);
   cr.forEach(c=>c.len=sm[c.b].d-sm[c.a].d);
   const cruxes=cr.filter(c=>c.len>=30||c.max>=CUT[2]).sort((a,b)=>b.max-a.max).slice(0,4);
-  const ex=exposure(sm);
+  const ex=exposure(sm,R.act);
   return {sm,dist,gain,loss,maxS,maxA,maxScore,p90,routeScore,lenByCls,lenByAtes,cruxes,ex};
 }
 function reason(i){
@@ -6943,7 +6952,7 @@ function drawProfile(A){
 }
 function routeTag(R){
   if(R.kind==='run') return `${DIFFS[R.diff].n} · ${R.mtn}${R.area?' · area':''}`;
-  return R.kind==='gps'?'GPS track':R.kind==='approx'?'Approximate line':R.kind==='osm'?(R.group==='uphill'?'Uphill route':(R.season==='winter'?'Winter route':'Summer route'))+' · OSM trail':R.kind==='safe'?'Safest route':'Your route';
+  return R.kind==='gps'?'GPS track':R.kind==='approx'?'Approximate line':R.kind==='osm'?(R.group==='uphill'?'Uphill route':(R.season==='winter'?'Winter route':'Summer route'))+' · OSM trail':R.kind==='safe'?'Safest route':R.act==='ski'?'Your route · downhill skiing':R.act==='hike'?'Your route · hiking':'Your route';
 }
 function ritem(R,A){
   const d=document.createElement('div'); d.className='ritem'+(R===S.selected?' on':'');
@@ -6968,7 +6977,7 @@ function runListUI(){
   if(typeof printUI==='function') printUI();
   const q=S.runQ.trim().toLowerCase();
   let list=RUNS.filter(R=>R.A&&(S.mtn==='all'||R.mtn===S.mtn)&&(!q||R.name.toLowerCase().includes(q))&&(R.name!=='Unnamed run'||q));
-  list.sort(S.runSort==='risk'?(a,b)=>b.A.routeScore-a.A.routeScore:(a,b)=>a.name.localeCompare(b.name));
+  list.sort(S.runSort==='risk'?(a,b)=>b.A.routeScore-a.A.routeScore:S.runSort==='low'?(a,b)=>a.A.routeScore-b.A.routeScore:(a,b)=>a.name.localeCompare(b.name));
   const host=document.getElementById('runList'); host.innerHTML='';
   list.slice(0,S.runShown).forEach(R=>host.appendChild(ritem(R,R.A)));
   document.getElementById('runCount').textContent=list.length+' run'+(list.length===1?'':'s');
@@ -6993,14 +7002,30 @@ function focusRoute(R){
 }
 
 /* drawing */
+const elevAt=q=>G.elev[cellIdx(q[0],q[1])];
+/* largest rise above the lowest point reached so far, sampled every half cell; returns {rise, at:[x,y], leg} */
+function riseCheck(pts,vertsOnly){
+  let lo=Infinity, worst={rise:0,at:null,leg:0};
+  for(let k=0;k<pts.length;k++){
+    const a=pts[k], b=pts[k+1]||pts[k], n=(k<pts.length-1&&!vertsOnly)?Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)):1;
+    for(let j=0;j<n;j++){ const q=[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n], z=elevAt(q); lo=Math.min(lo,z); if(z-lo>worst.rise) worst={rise:z-lo,at:q,leg:k}; }
+  }
+  return worst;
+}
+function actUI(){
+  document.querySelectorAll('#actSeg button').forEach(b=>{const o=b.dataset.a===S.act; b.classList.toggle('on',o); b.setAttribute('aria-pressed',o);});
+  document.getElementById('actNote').textContent=S.act==='ski'?`Downhill only: each point must be no more than ${RISE_MAX} m above the lowest point before it. Travel time uses Munter 10 units an hour downhill.`:'Uphill and downhill allowed. Travel time uses the Trip timing pace.';
+}
 function updDraw(){document.getElementById('drawCount').textContent=S.draw.length+' point'+(S.draw.length===1?'':'s');}
-document.getElementById('drawBtn').onclick=()=>{ if(S.mode==='draw'){S.draw=[];setMode('inspect');draw();return;} S.draw=[]; updDraw(); setMode('draw'); document.getElementById('routeErr').textContent=''; };
+document.getElementById('drawBtn').onclick=()=>{ if(S.mode==='draw'){S.draw=[];S.riseAt=null;setMode('inspect');draw();return;} S.draw=[]; S.riseAt=null; updDraw(); setMode('draw'); document.getElementById('routeErr').textContent=''; };
 document.getElementById('drawUndo').onclick=()=>{S.draw.pop();updDraw();draw();};
 document.getElementById('drawClear').onclick=()=>{S.draw=[];updDraw();draw();};
 document.getElementById('drawDone').onclick=()=>{
   if(S.draw.length<2){document.getElementById('routeErr').textContent='Tap at least two points on the map.';return;}
+  if(S.act==='ski'){ const w=riseCheck(S.draw); if(w.rise>RISE_MAX){ S.riseAt=w.at; drawRoutes(); document.getElementById('routeErr').textContent=`The straight line climbs ${Math.round(w.rise)} m between point ${w.leg+1} and point ${w.leg+2} (red dot). Downhill skiing allows ${RISE_MAX} m at most. Undo and add a point that goes around the rise.`; return; } }
+  S.riseAt=null; document.getElementById('routeErr').textContent='';
   const n=S.userRoutes.filter(r=>r.kind==='user'&&r.wp).length+1;
-  const R={id:'u'+Date.now(),base:'Route '+n,name:'Route '+n,kind:'user',note:'Created on the map. 0% safety: straight lines between your points.',g:S.draw.slice(),wp:S.draw.slice(),safety:0};
+  const R={id:'u'+Date.now(),base:'Route '+n,name:'Route '+n,kind:'user',act:S.act,note:'Created on the map. 0% safety: straight lines between your points.',g:S.draw.slice(),wp:S.draw.slice(),safety:0};
   S.userRoutes.push(R); S.selected=R; S.draw=[]; setMode('inspect'); routeListUI(); renderAssess(); drawRoutes();
 };
 document.getElementById('gpxIn').onchange=async e=>{
@@ -7022,14 +7047,17 @@ document.getElementById('gpxIn').onchange=async e=>{
 
 /* safest route */
 function updSE(){}
+const RISE_MAX=25; // m: largest rise allowed on a downhill skiing route, above the lowest point already reached
 const workerSrc=`
+const RISE_MAX=${RISE_MAX};
 onmessage=e=>{
-  const {W,H,res,slope,elev,score,s,t,a}=e.data;
+  const {W,H,res,slope,elev,score,s,t,a,ski,lo0}=e.data;
   const N=W*H, dist=new Float64Array(N).fill(Infinity), prev=new Int32Array(N).fill(-1), done=new Uint8Array(N);
   const hk=[], hv=[];
   const push=(k,v)=>{hk.push(k);hv.push(v);let i=hk.length-1;while(i>0){const p=(i-1)>>1;if(hk[p]<=hk[i])break;[hk[p],hk[i]]=[hk[i],hk[p]];[hv[p],hv[i]]=[hv[i],hv[p]];i=p;}};
   const pop=()=>{const v=hv[0];const lk=hk.pop(),lv=hv.pop();if(hk.length){hk[0]=lk;hv[0]=lv;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<hk.length&&hk[l]<hk[m])m=l;if(r<hk.length&&hk[r]<hk[m])m=r;if(m===i)break;[hk[m],hk[i]]=[hk[i],hk[m]];[hv[m],hv[i]]=[hv[i],hv[m]];i=m;}}return v;};
   const tx=t%W, ty=(t/W)|0, K=a*250;
+  const lo=new Float64Array(N); lo[s]=ski?Math.min(lo0,elev[s]):elev[s];
   dist[s]=0; push(Math.hypot(s%W-tx,((s/W)|0)-ty)*res,s);
   const NB=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
   let found=false;
@@ -7042,10 +7070,11 @@ onmessage=e=>{
       const sl=slope[v]; if(sl>48&&v!==t)continue;
       const d=(dx&&dy?1.41421356:1)*res;
       const dz=elev[v]-elev[u];
+      if(ski&&elev[v]-lo[u]>RISE_MAX)continue;
       const sc=score[v]/100;
       const c=d*(1+Math.max(0,sl-25)/10)+Math.max(0,dz)*6+Math.max(0,-dz)*0.3+K*d*sc*sc;
       const nd=dist[u]+c;
-      if(nd<dist[v]){dist[v]=nd;prev[v]=u;push(nd+Math.hypot(vx-tx,vy-ty)*res,v);}
+      if(nd<dist[v]){dist[v]=nd;prev[v]=u;lo[v]=Math.min(lo[u],elev[v]);push(nd+Math.hypot(vx-tx,vy-ty)*res,v);}
     }
   }
   if(!found){postMessage({path:null});return;}
@@ -7053,20 +7082,21 @@ onmessage=e=>{
   postMessage({path});
 };`;
 let worker=null, searchTok=0;
-function legPath(s,t,a){ return new Promise((res,rej)=>{
+function legPath(s,t,a,ski,lo0){ return new Promise((res,rej)=>{
   try{ if(!worker) worker=new Worker(URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'}))); }
   catch(e){ rej(new Error('Background search unavailable in this browser.')); return; }
   worker.onmessage=ev=>res(ev.data.path);
-  worker.postMessage({W:G.W,H:G.H,res:G.res,slope:G.slope,elev:G.elev,score:SCORE,s,t,a});
+  worker.postMessage({W:G.W,H:G.H,res:G.res,slope:G.slope,elev:G.elev,score:SCORE,s,t,a,ski:!!ski,lo0:lo0??Infinity});
 }); }
 /* safest line through the points in order: one A* search per leg, joined end to end */
-async function findLine(pts,a){
-  let out=[];
+async function findLine(pts,a,ski){
+  let out=[], lo=Infinity;
   for(let k=0;k<pts.length-1;k++){
-    const p=await legPath(cellIdx(...pts[k]),cellIdx(...pts[k+1]),a);
-    if(!p) throw new Error(`No passable line between point ${k+1} and point ${k+2}.`);
+    const p=await legPath(cellIdx(...pts[k]),cellIdx(...pts[k+1]),a,ski,lo);
+    if(!p) throw new Error(ski?`No downhill line between point ${k+1} and point ${k+2} without climbing more than ${RISE_MAX} m.`:`No passable line between point ${k+1} and point ${k+2}.`);
+    if(ski) p.forEach(v=>lo=Math.min(lo,G.elev[v]));
     let g=p.map(v=>[v%G.W+0.5,Math.floor(v/G.W)+0.5]);
-    g=g.map((q,i)=>{if(i<2||i>g.length-3)return q; let sx=0,sy=0; for(let j=-2;j<=2;j++){sx+=g[i+j][0];sy+=g[i+j][1];} return [sx/5,sy/5];});
+    if(!ski) g=g.map((q,i)=>{if(i<2||i>g.length-3)return q; let sx=0,sy=0; for(let j=-2;j<=2;j++){sx+=g[i+j][0];sy+=g[i+j][1];} return [sx/5,sy/5];}); // no smoothing for skiing: it could add a rise
     g[0]=pts[k]; g[g.length-1]=pts[k+1];
     out=out.length?out.concat(g.slice(1)):g;
   }
@@ -7080,17 +7110,25 @@ function safeBlkUI(){
   document.querySelectorAll('#wSeg button').forEach(b=>{const o=+b.dataset.w===R.safety; b.classList.toggle('on',o); b.setAttribute('aria-pressed',o);});
   document.getElementById('wVal').textContent=W_TXT[R.safety];
 }
+document.querySelectorAll('#actSeg button').forEach(b=>b.onclick=()=>{
+  S.act=b.dataset.a; actUI(); S.riseAt=null; document.getElementById('routeErr').textContent='';
+  const R=S.selected; if(!(R&&R.wp)||R.act===S.act) { drawRoutes(); return; }
+  R.act=S.act;
+  if(R.act==='ski'){ const w=riseCheck(R.g,R.safety>0); if(w.rise>RISE_MAX){ S.riseAt=w.at; document.getElementById('routeErr').textContent=`${R.base} climbs ${Math.round(w.rise)} m (red dot), more than the ${RISE_MAX} m downhill skiing allows. Pick a safety option to look for a downhill line, or create a new route.`; } }
+  routeListUI(); renderAssess(); drawRoutes();
+  if(R.safety) document.querySelector(`#wSeg button[data-w="${R.safety}"]`).click();
+});
 document.querySelectorAll('#wSeg button').forEach(b=>b.onclick=async()=>{
   const R=S.selected; if(!R||!R.wp) return; const v=+b.dataset.w, msg=document.getElementById('findMsg'), tok=++searchTok;
   const btns=[...document.querySelectorAll('#wSeg button')];
-  if(v===0){ R.g=R.wp.slice(); }
+  if(v===0){ if(R.act==='ski'){ const w=riseCheck(R.wp); if(w.rise>RISE_MAX){ S.riseAt=w.at; drawRoutes(); document.getElementById('routeErr').textContent=`Your exact line climbs ${Math.round(w.rise)} m (red dot); downhill skiing allows ${RISE_MAX} m.`; return; } } R.g=R.wp.slice(); }
   else{
     msg.textContent='Finding the line…'; btns.forEach(x=>x.disabled=true);
-    try{ const g=await findLine(R.wp,v/100); if(tok!==searchTok) return; R.g=g; }
+    try{ const g=await findLine(R.wp,v/100,R.act==='ski'); if(tok!==searchTok) return; R.g=g; }
     catch(e){ msg.textContent=e.message; btns.forEach(x=>x.disabled=false); return; }
     btns.forEach(x=>x.disabled=false);
   }
-  msg.textContent=''; R.safety=v; R.w=null; R.name=R.base+(v?` (${v}% safety)`:'');  // R.w: cached 3D line, rebuilt from the new R.g
+  msg.textContent=''; S.riseAt=null; document.getElementById('routeErr').textContent=''; R.safety=v; R.w=null; R.name=R.base+(v?` (${v}% safety)`:'');  // R.w: cached 3D line, rebuilt from the new R.g
   R.note=v?`Created on the map. ${v}% safety: each leg between your points rerouted by A* search on the current risk map. Check it against real terrain, cornices and crevasses before trusting it.`:'Created on the map. 0% safety: straight lines between your points.';
   routeListUI(); renderAssess(); drawRoutes();
 });
@@ -7331,7 +7369,7 @@ const unq=p=>{const o=[]; for(let k=0;k<p.length;k+=2) o.push([p[k]/10,p[k+1]/10
     LIFTS=RUNDATA.lifts.map(l=>({name:l.n,type:l.t,g:unq(l.p)}));
     accUI();
     if(WXSNAP){ SEASON=seasonModel(mergeERA(structuredClone(WXSNAP),WXSNAP.era5),'snapshot',null,Date.now()); PLAN=planFor(0); S.rateSrc='model'; applyRating(); S.source='snapshot'; }
-    dangerUI(); probsUI(); wxUI(); liveUI(); renderLegend(); seasonUI(); histUI(); setupSections(); tripDayUI();
+    dangerUI(); probsUI(); wxUI(); liveUI(); renderLegend(); actUI(); seasonUI(); histUI(); setupSections(); tripDayUI();
     computeScores(); prepTexture(); renderBase();
     initGL();
     document.getElementById('loading').remove();
