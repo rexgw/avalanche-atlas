@@ -315,23 +315,23 @@ a{color:var(--gold2)}
 
       <h2>Plan a route</h2>
       <div class="card">
-        <div class="tip muted small" style="margin-bottom:8px">Set a start and an end on the map, then draw the line yourself or let the model find the safest line between them. You can also upload a GPX track, or open an existing route and use “Find a safer line”. Drawn, uploaded and safest routes can be removed from the list (✕), from their assessment, or all at once here.</div>
-        <div class="rowf"><label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label></div>
-        <div class="small" style="margin-top:12px;color:var(--gold2)">1. Start and end</div>
-        <div class="rowf" style="margin-top:6px"><button class="btn ghost sm" id="setStart">Set start</button><button class="btn ghost sm" id="setEnd">Set end</button><span class="muted small" id="seLabel">Tap the map after each button</span></div>
-        <div class="small" style="margin-top:12px;color:var(--gold2)">2. Make the line</div>
-        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="drawBtn" disabled>Draw it myself</button></div>
+        <div class="tip muted small" style="margin-bottom:8px">Press Create a route, then tap the map for each point of the route, in order. Press Finish route to score it as drawn (0% safety, straight lines between your points). Then pick a safety option: 25 to 100% reroute each leg between your points around higher-risk terrain, and the route is scored again. You can also upload a GPX track. Your routes can be removed from the list (✕), from their assessment, or all at once here.</div>
+        <div class="rowf">
+          <button class="btn sm" id="drawBtn">Create a route</button>
+          <label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label>
+        </div>
         <div class="rowf" id="drawCtl" style="margin-top:8px;display:none">
           <span class="muted small" id="drawCount">0 points</span>
           <button class="btn ghost sm" id="drawUndo">Undo</button>
           <button class="btn ghost sm" id="drawClear">Clear</button>
-          <button class="btn sm" id="drawDone">Assess route</button>
+          <button class="btn sm" id="drawDone">Finish route</button>
         </div>
-        <div class="muted small" style="margin:8px 0 2px">or</div>
-        <div class="small" id="wLabel">Safety weight</div>
-        <div class="seg" id="wSeg" role="group" aria-labelledby="wLabel" style="margin-top:4px"><button type="button" data-w="0" aria-pressed="false">0%</button><button type="button" data-w="25" aria-pressed="false">25%</button><button type="button" data-w="50" aria-pressed="false">50%</button><button type="button" data-w="75" aria-pressed="true" class="on">75%</button><button type="button" data-w="100" aria-pressed="false">100%</button></div>
-        <div class="muted small" id="wVal" style="margin-top:4px"></div>
-        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="findBtn" disabled>Find safest line</button><span class="muted small" id="findMsg"></span></div>
+        <div id="safeBlk" style="display:none;margin-top:12px">
+          <div class="small" id="wLabel" style="color:var(--gold2)">Safety</div>
+          <div class="seg" id="wSeg" role="group" aria-labelledby="wLabel" style="margin-top:4px"><button type="button" data-w="0" aria-pressed="true" class="on">0%</button><button type="button" data-w="25" aria-pressed="false">25%</button><button type="button" data-w="50" aria-pressed="false">50%</button><button type="button" data-w="75" aria-pressed="false">75%</button><button type="button" data-w="100" aria-pressed="false">100%</button></div>
+          <div class="muted small" id="wVal" style="margin-top:4px"></div>
+          <div class="muted small" id="findMsg" aria-live="polite"></div>
+        </div>
         <div class="err" id="routeErr" role="alert"></div>
         <div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="removeAll" style="display:none">Remove all my routes</button></div>
       </div>
@@ -882,7 +882,7 @@ function drawRoutes(){
   for(const R of [...ROUTES,...S.userRoutes]) if(R!==S.selected) add(R,0x0B1F3A,2.4,0xffffff,2.6,2);
   if(S.safe&&S.safe!==S.selected) add(S.safe,0x0E8FA3,3,0xffffff,2.6,2,true);
   if(S.selected) add(S.selected,S.selected===S.safe?0x0E8FA3:0xC9A227,4.2,0x0B1F3A,3,4);
-  { const dl=S.mode==='draw'&&S.end&&S.draw.length?[...S.draw,S.end]:S.draw; if(dl.length>1) objs.push(mkLine(drape(dl,6),lineMat(0x7B2CBF,3),6)); }
+  if(S.draw.length>1) objs.push(mkLine(drape(S.draw,6),lineMat(0x7B2CBF,3),6));
   setGroup('routes',objs);
 }
 
@@ -924,9 +924,7 @@ function drawOverlay(){
   }
   if(PA&&(S.mode==='area'||document.getElementById('pane-print').classList.contains('on'))) drawArea();
   const dot=(g,fill,rad,stroke)=>{const s=gridScreen(g[0],g[1]); if(!s)return; octx.beginPath(); octx.arc(s[0],s[1],rad,0,7); octx.fillStyle=fill; octx.fill(); if(stroke){octx.strokeStyle=stroke; octx.lineWidth=2; octx.stroke();}};
-  if(S.mode==='draw'||S.draw.length) S.draw.slice(1).forEach(p=>dot(p,'#7B2CBF',4.5,'#fff'));
-  if(S.start) dot(S.start,'#2bb673',7,'#fff');
-  if(S.end) dot(S.end,'#C9A227',7,'#0B1F3A');
+  if(S.mode==='draw'||S.draw.length) S.draw.forEach(p=>dot(p,'#7B2CBF',4.5,'#fff'));
   if(hoverPt) dot(hoverPt,'#fff',6,'#0B1F3A');
   // compass needle points to north on screen
   const t=R3.controls.target, a=toScreen(t.x,t.y,t.z), b=toScreen(t.x,t.y,t.z-1);
@@ -1074,12 +1072,12 @@ function openAssess(){
 function setMode(m){
   S.mode=m; cv.classList.toggle('drawing',m!=='inspect');
   const hint=document.getElementById('modehint');
-  const msg={draw:'Tap the terrain to add points between start and end',start:'Tap the terrain to set the start',end:'Tap the terrain to set the end',area:'Drag across the terrain to draw the print area'}[m];
+  const msg={draw:'Tap the terrain to add route points, then press Finish route',start:'Tap the terrain to set the start',end:'Tap the terrain to set the end',area:'Drag across the terrain to draw the print area'}[m];
   hint.style.display=msg?'block':'none'; hint.textContent=msg||'';
   hideProbe(); if(R3) R3.controls.enabled=m!=='area';
   const ab=document.getElementById('areaBtn'); if(ab&&typeof printUI==='function'&&G) printUI();
   document.getElementById('drawCtl').style.display = m==='draw'?'flex':'none';
-  document.getElementById('drawBtn').textContent = m==='draw'?'Cancel drawing':'Draw it myself';
+  document.getElementById('drawBtn').textContent = m==='draw'?'Cancel':'Create a route';
   dirty=true;
 }
 function draw(){ if(R3){ drawRoutes(); } }
@@ -1873,7 +1871,11 @@ const fmtKm=m=>(m/1000).toFixed(m<10000?2:1)+' km';
 function badge(s){const k=clsOf(s);return `<span class="badge" style="background:${CLS[k].c};color:${k===4?'#fff':'#111'}">${CLS[k].n}</span>`;}
 function renderAssess(){ renderAssess0(); removeAllUI(); const rm=document.getElementById('rmBtn'); if(rm) rm.onclick=()=>removeRoute(S.selected); const b=document.getElementById('saferBtn'); if(b) b.onclick=()=>{
   const R=S.selected; if(!R) return; const pts=R.g.filter(p=>inGrid(p[0],p[1])); if(pts.length<2) return;
-  S.start=pts[0]; S.end=pts[pts.length-1]; S.saferFor=R.name; updSE(); document.getElementById('findBtn').click(); }; }
+  const msg=b.nextElementSibling; b.disabled=true; msg.textContent='Searching…';
+  findLine([pts[0],pts[pts.length-1]],0.75).then(g=>{ b.disabled=false; msg.textContent='';
+    S.safe={id:'safe',name:`Safer line: ${R.name} (75% safety)`,kind:'safe',note:'Computed by A* search on the current risk map. Check it against real terrain, cornices and crevasses before trusting it.',g};
+    S.selected=S.safe; routeListUI(); renderAssess(); drawRoutes(); focusRoute(S.safe);
+  }).catch(e=>{ b.disabled=false; msg.textContent=e.message; }); }; safeBlkUI(); }
 function renderAssess0(){
   const host=document.getElementById('assess');
   const R=S.selected; if(!R){host.innerHTML='';return;}
@@ -1881,7 +1883,7 @@ function renderAssess0(){
   if(!A){host.innerHTML='<div class="err">Route is outside the mapped area.</div>';return;}
   const tot=A.lenByCls.reduce((a,b)=>a+b,0)||1;
   const seasonNote=R.kind==='osm'&&R.season==='summer'?`<div class="small" style="margin-top:8px;padding:6px 8px;border-radius:6px;background:var(--navy)">Summer route scored in today’s winter conditions. In winter, snow covers the trail and you would follow the same line through the terrain shown here.</div>`:'';
-  const saferBtn=((R.kind==='osm'||R.kind==='user')?`<div class="rowf" style="margin-top:10px"><button class="btn sm" id="saferBtn">Find a safer line</button><span class="muted small">Same start and end, uses the slider in Plan a route</span></div>`:'')+((R.kind==='user'||R.kind==='safe')?`<div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="rmBtn">Remove this route</button></div>`:'');
+  const saferBtn=((R.kind==='osm'||(R.kind==='user'&&!R.wp))?`<div class="rowf" style="margin-top:10px"><button class="btn sm" id="saferBtn">Find a safer line</button><span class="muted small">Same start and end, 75% safety</span></div>`:'')+((R.kind==='user'||R.kind==='safe')?`<div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="rmBtn">Remove this route</button></div>`:'');
   const runNote=R.kind==='run'?`<div class="small" style="margin-top:8px;padding:6px 8px;border-radius:6px;background:var(--navy)">In-bounds run. Whistler Blackcomb ski patrol does avalanche control here, so an open run carries much less risk than this score. The score shows the slope as if it were uncontrolled, which is close to how it behaves when closed or before control work.</div>`:'';
   if(A.area){
     host.innerHTML=`<h2>Assessment</h2>
@@ -2037,14 +2039,14 @@ function focusRoute(R){
 }
 
 /* drawing */
-function updDraw(){const n=Math.max(0,S.draw.length-1); document.getElementById('drawCount').textContent=n+' point'+(n===1?'':'s')+' between start and end';}
-document.getElementById('drawBtn').onclick=()=>{ if(S.mode==='draw'){S.draw=[];setMode('inspect');draw();return;} if(!(S.start&&S.end)){document.getElementById('routeErr').textContent='Set a start and an end first.';return;} S.draw=[S.start]; updDraw(); setMode('draw'); document.getElementById('routeErr').textContent=''; draw(); };
-document.getElementById('drawUndo').onclick=()=>{if(S.draw.length>1)S.draw.pop();updDraw();draw();};
-document.getElementById('drawClear').onclick=()=>{S.draw=S.start?[S.start]:[];updDraw();draw();};
+function updDraw(){document.getElementById('drawCount').textContent=S.draw.length+' point'+(S.draw.length===1?'':'s');}
+document.getElementById('drawBtn').onclick=()=>{ if(S.mode==='draw'){S.draw=[];setMode('inspect');draw();return;} S.draw=[]; updDraw(); setMode('draw'); document.getElementById('routeErr').textContent=''; };
+document.getElementById('drawUndo').onclick=()=>{S.draw.pop();updDraw();draw();};
+document.getElementById('drawClear').onclick=()=>{S.draw=[];updDraw();draw();};
 document.getElementById('drawDone').onclick=()=>{
-  if(!(S.start&&S.end&&S.draw.length)){document.getElementById('routeErr').textContent='Set a start and an end first.';return;}
-  const n=S.userRoutes.filter(r=>r.kind==='user').length+1;
-  const R={id:'u'+Date.now(),name:'New route '+n,kind:'user',note:'Drawn on the map.',g:[...S.draw,S.end]};
+  if(S.draw.length<2){document.getElementById('routeErr').textContent='Tap at least two points on the map.';return;}
+  const n=S.userRoutes.filter(r=>r.kind==='user'&&r.wp).length+1;
+  const R={id:'u'+Date.now(),base:'Route '+n,name:'Route '+n,kind:'user',note:'Created on the map. 0% safety: straight lines between your points.',g:S.draw.slice(),wp:S.draw.slice(),safety:0};
   S.userRoutes.push(R); S.selected=R; S.draw=[]; setMode('inspect'); routeListUI(); renderAssess(); drawRoutes();
 };
 document.getElementById('gpxIn').onchange=async e=>{
@@ -2065,17 +2067,7 @@ document.getElementById('gpxIn').onchange=async e=>{
 };
 
 /* safest route */
-function updSE(){
-  document.getElementById('findBtn').disabled=!(S.start&&S.end);
-  if(S.mode!=='draw') document.getElementById('drawBtn').disabled=!(S.start&&S.end);
-  document.getElementById('seLabel').textContent = S.start&&S.end?'Start and end set':S.start?'Start set':S.end?'End set':'Tap the map after each button';
-}
-document.getElementById('setStart').onclick=()=>{S.saferFor=null; S.draw=[]; setMode('start');};
-document.getElementById('setEnd').onclick=()=>{S.draw=[]; setMode('end');};
-const wSl={value:75};
-const wLbl=()=>{ document.getElementById('wVal').textContent=({0:'Shortest line. Ignores the risk map, still avoids steep climbs',25:'Mostly shortest',50:'Balanced',75:'Mostly safest',100:'Lowest-risk line, may take long detours'})[wSl.value];
-  document.querySelectorAll('#wSeg button').forEach(b=>{const on=+b.dataset.w===wSl.value; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);}); };
-document.querySelectorAll('#wSeg button').forEach(b=>b.onclick=()=>{ wSl.value=+b.dataset.w; wLbl(); });
+function updSE(){}
 const workerSrc=`
 onmessage=e=>{
   const {W,H,res,slope,elev,score,s,t,a}=e.data;
@@ -2106,25 +2098,48 @@ onmessage=e=>{
   const path=[];for(let v=t;v!==-1;v=prev[v])path.push(v);path.reverse();
   postMessage({path});
 };`;
-let worker=null;
-document.getElementById('findBtn').onclick=()=>{
-  const msg=document.getElementById('findMsg'); msg.textContent='Searching…';
-  document.getElementById('findBtn').disabled=true;
+let worker=null, searchTok=0;
+function legPath(s,t,a){ return new Promise((res,rej)=>{
   try{ if(!worker) worker=new Worker(URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'}))); }
-  catch(e){ msg.textContent='Background search unavailable in this browser.'; return; }
-  const s=cellIdx(...S.start), t=cellIdx(...S.end); const a=wSl.value/100;
-  worker.onmessage=ev=>{
-    document.getElementById('findBtn').disabled=false;
-    const p=ev.data.path; if(!p){msg.textContent='No passable route found between those points.';return;}
-    let g=p.map(v=>[v%G.W+0.5,Math.floor(v/G.W)+0.5]);
-    // light smoothing for display
-    g=g.map((q,k)=>{if(k<2||k>g.length-3)return q; let sx=0,sy=0; for(let j=-2;j<=2;j++){sx+=g[k+j][0];sy+=g[k+j][1];} return [sx/5,sy/5];});
-    S.safe={id:'safe',name:S.saferFor?`Safer line: ${S.saferFor} (${wSl.value}% safety)`:`Safest route (${wSl.value}% safety)`,kind:'safe',note:'Computed by A* search on the current risk map. Check it against real terrain, cornices and crevasses before trusting it.',g};
-    S.selected=S.safe; msg.textContent=''; routeListUI(); renderAssess(); drawRoutes(); focusRoute(S.safe);
-  };
+  catch(e){ rej(new Error('Background search unavailable in this browser.')); return; }
+  worker.onmessage=ev=>res(ev.data.path);
   worker.postMessage({W:G.W,H:G.H,res:G.res,slope:G.slope,elev:G.elev,score:SCORE,s,t,a});
-};
-
+}); }
+/* safest line through the points in order: one A* search per leg, joined end to end */
+async function findLine(pts,a){
+  let out=[];
+  for(let k=0;k<pts.length-1;k++){
+    const p=await legPath(cellIdx(...pts[k]),cellIdx(...pts[k+1]),a);
+    if(!p) throw new Error(`No passable line between point ${k+1} and point ${k+2}.`);
+    let g=p.map(v=>[v%G.W+0.5,Math.floor(v/G.W)+0.5]);
+    g=g.map((q,i)=>{if(i<2||i>g.length-3)return q; let sx=0,sy=0; for(let j=-2;j<=2;j++){sx+=g[i+j][0];sy+=g[i+j][1];} return [sx/5,sy/5];});
+    g[0]=pts[k]; g[g.length-1]=pts[k+1];
+    out=out.length?out.concat(g.slice(1)):g;
+  }
+  return out;
+}
+const W_TXT={0:'Your exact line: straight between your points.',25:'Small detours around the highest-risk terrain.',50:'Balanced between distance and risk.',75:'Mostly avoids higher-risk terrain.',100:'Lowest-risk line between your points; may take long detours.'};
+function safeBlkUI(){
+  const R=S.selected, blk=document.getElementById('safeBlk'); if(!blk) return;
+  const on=!!(R&&R.wp); blk.style.display=on?'block':'none'; if(!on) return;
+  document.getElementById('wLabel').textContent='Safety for '+R.base;
+  document.querySelectorAll('#wSeg button').forEach(b=>{const o=+b.dataset.w===R.safety; b.classList.toggle('on',o); b.setAttribute('aria-pressed',o);});
+  document.getElementById('wVal').textContent=W_TXT[R.safety];
+}
+document.querySelectorAll('#wSeg button').forEach(b=>b.onclick=async()=>{
+  const R=S.selected; if(!R||!R.wp) return; const v=+b.dataset.w, msg=document.getElementById('findMsg'), tok=++searchTok;
+  const btns=[...document.querySelectorAll('#wSeg button')];
+  if(v===0){ R.g=R.wp.slice(); }
+  else{
+    msg.textContent='Finding the line…'; btns.forEach(x=>x.disabled=true);
+    try{ const g=await findLine(R.wp,v/100); if(tok!==searchTok) return; R.g=g; }
+    catch(e){ msg.textContent=e.message; btns.forEach(x=>x.disabled=false); return; }
+    btns.forEach(x=>x.disabled=false);
+  }
+  msg.textContent=''; R.safety=v; R.name=R.base+(v?` (${v}% safety)`:'');
+  R.note=v?`Created on the map. ${v}% safety: each leg between your points rerouted by A* search on the current risk map. Check it against real terrain, cornices and crevasses before trusting it.`:'Created on the map. 0% safety: straight lines between your points.';
+  routeListUI(); renderAssess(); drawRoutes();
+});
 
 /* ---------------- 7-day outlook: Environment Canada text + GEM by elevation ---------------- */
 const FCELEV=[BANDZ.btl,BANDZ.tl,BANDZ.alp];
@@ -2362,7 +2377,7 @@ const unq=p=>{const o=[]; for(let k=0;k<p.length;k+=2) o.push([p[k]/10,p[k+1]/10
     LIFTS=RUNDATA.lifts.map(l=>({name:l.n,type:l.t,g:unq(l.p)}));
     accUI();
     if(WXSNAP){ SEASON=seasonModel(mergeERA(structuredClone(WXSNAP),WXSNAP.era5),'snapshot',null,Date.now()); PLAN=planFor(0); S.rateSrc='model'; applyRating(); S.source='snapshot'; }
-    dangerUI(); probsUI(); wxUI(); liveUI(); renderLegend(); wLbl(); seasonUI(); histUI(); setupSections(); tripDayUI();
+    dangerUI(); probsUI(); wxUI(); liveUI(); renderLegend(); seasonUI(); histUI(); setupSections(); tripDayUI();
     computeScores(); prepTexture(); renderBase();
     initGL();
     document.getElementById('loading').remove();
