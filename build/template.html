@@ -50,6 +50,22 @@ header .sub{color:var(--ink3);font-size:12px}
 .legend .t{color:var(--ink3);margin-bottom:5px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;font-size:10px}
 .legend .row{display:flex;gap:10px;flex-wrap:wrap}
 .legend .k{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.dbox{position:absolute;right:10px;bottom:10px;background:rgba(11,31,58,.92);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:11px;color:var(--ink);text-align:left;cursor:pointer;max-width:240px;z-index:3}
+.dbox:hover,.dbox:focus-visible{border-color:var(--gold)}
+.dbox .t{color:var(--ink3);margin-bottom:5px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;font-size:10px}
+.dbox .top{display:flex;align-items:center;gap:8px}
+.dbox .top img{height:36px;width:auto;background:#fff;border-radius:4px;padding:1px;flex:none}
+.dbox .lv{font-size:14px;font-weight:700;line-height:1.2}
+.dbox .bands{margin-top:6px;display:grid;grid-template-columns:auto auto;gap:3px 10px;align-items:center}
+.dbox .bands .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.help{bottom:calc(var(--dbh,0px) + 16px)}
+#mapwrap.wxon .dbox{bottom:66px}
+#mapwrap.wxon .help{bottom:calc(var(--dbh,0px) + 72px)}
+#mapwrap.pv .dbox{display:none}
+.ibtn{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink3);font:italic 700 12px Georgia,serif;cursor:pointer;margin:0 0 6px 6px;padding:0}
+.ibtn[aria-expanded="true"],.ibtn:hover{border-color:var(--gold);color:var(--gold2)}
+.tip{display:none !important}
+.sec-b.tipon .tip{display:block !important}
 .sw{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid rgba(255,255,255,.35)}
 .probe{position:absolute;pointer-events:none;background:rgba(11,31,58,.96);border:1px solid var(--gold);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;min-width:170px;display:none;z-index:5}
 .probe b{color:var(--gold2)}
@@ -138,9 +154,6 @@ a{color:var(--gold2)}
 .risk-hero .adv{font-size:12px;line-height:1.45;margin-top:3px}
 .bandrow{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .bandrow img{width:40px;height:auto;background:#fff;border-radius:4px;padding:2px}
-.hdr-risk{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--navy2);border:1px solid var(--line);border-radius:10px;padding:4px 10px 4px 4px;cursor:pointer;color:var(--ink);font-size:12px;min-height:40px}
-.hdr-risk img{height:32px;background:#fff;border-radius:4px;padding:1px}
-.hdr-risk b{font-size:13px}
 /* forecast */
 .fday{border:1px solid var(--line);background:var(--navy);border-radius:9px;padding:8px 10px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;width:100%;color:var(--ink)}
 .fday.on{border-color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
@@ -165,6 +178,9 @@ a{color:var(--gold2)}
   .pane{overflow:visible}
   .help{bottom:auto;top:52px;left:10px;right:auto;max-width:calc(100% - 64px)}
   .help .hd{display:none} .help .hm{display:inline}
+  .dbox .bands{display:none}
+  .dbox .top img{height:28px}
+  .legend{max-width:calc(100% - 170px)}
   header .sub{display:none}
 }
 </style>
@@ -174,7 +190,6 @@ a{color:var(--gold2)}
 <header>
   <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 27 L12 10 L17 18 L21 13 L30 27 Z" fill="#C9A227"/><path d="M12 10 L14.5 14.2 L12.6 13.4 L10.6 14.8 Z" fill="#EEF2F7"/></svg>
   <div><h1>Avalanche Risk <span>Atlas</span></h1><div class="sub">Whistler · Blackcomb · Spearhead Range · Wedgemount</div></div>
-  <button class="hdr-risk" id="hdrRisk" type="button" aria-label="Overall avalanche danger, open details"><span class="muted">Loading danger…</span></button>
 </header>
 <div class="disclaimer"><b>Educational model only.</b> Not a substitute for the <a href="https://avalanche.ca/forecasts" target="_blank" rel="noopener">Avalanche Canada forecast</a> (Sea-to-Sky), AST training, or field observations. Never make go/no-go decisions from this map.</div>
 <div class="app">
@@ -198,10 +213,11 @@ a{color:var(--gold2)}
     <div class="modehint" id="modehint"></div>
     <div class="probe" id="probe"></div>
     <div class="legend" id="legend"></div>
+    <button class="dbox" id="dangerBox" type="button" aria-label="Overall avalanche danger, open details"><div class="t">Overall avalanche danger</div><div class="small muted">Loading…</div></button>
     <div class="pvbar" id="pvbar"><span id="pvInfo">Print preview</span><button class="btn sm" id="pvExit">Exit preview</button></div>
   </div>
-  <aside id="sidepanel" tabindex="-1" aria-label="Conditions, routes, 3D print and method">
-    <div class="tabs" role="tablist"><button data-t="cond" class="on" role="tab" aria-selected="true">Conditions</button><button data-t="routes" role="tab" aria-selected="false">Routes</button><button data-t="print" role="tab" aria-selected="false">3D print</button><button data-t="method" role="tab" aria-selected="false">Method</button></div>
+  <aside id="sidepanel" tabindex="-1" aria-label="Today, snowpack, routes, 3D print and method">
+    <div class="tabs" role="tablist"><button data-t="cond" class="on" role="tab" aria-selected="true">Today</button><button data-t="snow" role="tab" aria-selected="false">Snowpack</button><button data-t="routes" role="tab" aria-selected="false">Routes</button><button data-t="print" role="tab" aria-selected="false">3D print</button><button data-t="method" role="tab" aria-selected="false">Method</button></div>
 
     <div class="pane on" id="pane-cond" role="tabpanel">
       <h2 id="h-overall">Overall avalanche danger</h2>
@@ -212,7 +228,7 @@ a{color:var(--gold2)}
         </div>
         <div id="overall"></div>
         <div class="muted small" id="dangerSrc" style="margin-top:6px"></div>
-        <div class="muted small" style="margin-top:6px">Danger icons and travel advice: North American Public Avalanche Danger Scale. The headline is the highest of the three elevation bands.</div>
+        <div class="tip muted small" style="margin-top:6px">Danger icons and travel advice: North American Public Avalanche Danger Scale. The headline is the highest of the three elevation bands.</div>
       </div>
 
       <h2>Date</h2>
@@ -223,7 +239,7 @@ a{color:var(--gold2)}
           <button class="btn sm" id="todayBtn">Today</button>
           <button class="btn ghost sm" id="liveBtn">Reload data</button>
         </div>
-        <div class="muted small" style="margin-top:6px">Risk uses the weather before this date. Official Avalanche Canada ratings go back to 2022, weather to 1940. To plan a trip in the coming week, pick a day in the forecast below.</div>
+        <div class="tip muted small" style="margin-top:6px">Risk uses the weather before this date. Official Avalanche Canada ratings go back to 2022, weather to 1940. To plan a trip in the coming week, pick a day in the forecast below.</div>
       </div>
 
       <h2>7-day forecast and trip planner</h2>
@@ -231,9 +247,126 @@ a{color:var(--gold2)}
         <div id="fcAlerts"></div>
         <div class="muted small" id="fcHead" style="margin-bottom:6px">Loading the Environment Canada forecast for Whistler…</div>
         <div class="rlist" id="fcDays" role="list"></div>
-        <div class="muted small" style="margin-top:6px">Select a day to plan for it: the map, danger, route scores and travel times switch to that day. Text: Environment and Climate Change Canada, Whistler (bc-86, village). Numbers by elevation: GEM model via Open-Meteo at below treeline 1100 m, treeline 1700 m and alpine 2100 m; ridgetop wind from the 700 hPa level (about 3000 m).</div>
+        <div class="tip muted small" style="margin-top:6px">Select a day to plan for it: the map, danger, route scores and travel times switch to that day. Text: Environment and Climate Change Canada, Whistler (bc-86, village). Numbers by elevation: GEM model via Open-Meteo at below treeline 1100 m, treeline 1700 m and alpine 2100 m; ridgetop wind from the 700 hPa level (about 3000 m).</div>
       </div>
 
+      <h2>Avalanche problems</h2>
+      <div class="muted small" id="probSrc" style="margin:-4px 0 6px"></div>
+      <div id="probs"></div>
+
+      <h2>Weather at the selected time</h2>
+      <div class="muted small" style="margin:-4px 0 6px" id="wxSrc"></div>
+      <div class="stats" id="wxStats"></div>
+
+    </div>
+
+    <div class="pane" id="pane-snow" role="tabpanel">
+      <h2>60 days before the selected date</h2>
+      <div class="card">
+        <div class="muted small" id="seasonHead">Waiting for weather…</div>
+        <canvas id="seasonCv" style="width:100%;height:190px;display:block;margin-top:8px" role="img" aria-label="Chart of new snow and snow depth over the last 60 days"></canvas>
+        <div class="small" id="seasonLegend" style="margin-top:6px"></div>
+        <div class="small muted" style="margin-top:10px">Recent loading by elevation band and aspect (0 none, 1 = at a trigger threshold)</div>
+        <div id="seasonGrid" style="margin-top:4px"></div>
+        <div class="small" id="seasonText" style="margin-top:8px"></div>
+      </div>
+
+      <h2>Buried weak layers (modelled)</h2>
+      <div class="tip muted small" style="margin:-4px 0 6px">Layers the model tracks from 1 October: surface hoar and near-surface facets formed on clear, cold nights, crusts from rain or sun, and facets near the ground in a thin, cold snowpack. Not observed; Avalanche Canada's forecast is the reference.</div>
+      <div class="rlist" id="layerList"></div>
+
+      <h2>Field reports near Whistler</h2>
+      <div class="tip muted small" style="margin:-4px 0 6px">Avalanche Canada Mountain Information Network (MIN) reports within 20 km, in the 31 days before the selected date.</div>
+      <div class="rlist" id="minList"></div>
+
+      <h2>Avalanche history near Whistler</h2>
+      <div class="rlist" id="histList"></div>
+      <div class="tip muted small" style="margin-top:6px">Recorded incidents and accidents in the map area. Locations are approximate. Full records: <a href="https://incidents.avalanche.ca" target="_blank" rel="noopener">Avalanche Canada fatal incidents database</a>.</div>
+    </div>
+
+    <div class="pane" id="pane-routes" role="tabpanel">
+      <h2>Trip timing</h2>
+      <div class="card">
+        <div class="rowf">
+          <div class="field"><label for="startTime">Start time</label><input type="time" id="startTime" value="07:00" style="background:var(--navy);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit"></div>
+          <div class="field"><label for="paceSel">Pace</label><select id="paceSel"><option value="normal">Normal (Munter 4 up, 6 down)</option><option value="deep">Deep snow or snowshoe (2 up, 3 down)</option></select></div>
+        </div>
+        <div class="small" id="tripDay" style="margin-top:8px"></div>
+        <div class="tip muted small" style="margin-top:6px">Used for travel time and exposure on the trip day. Warming on sunny slopes follows the hourly forecast for that day. Change the day in Today, 7-day forecast.</div>
+      </div>
+
+      <h2>Hiking and backcountry routes</h2>
+      <div class="tip muted small" style="margin:-4px 0 6px">Summer and winter routes, all scored in the selected day's winter conditions. Sorted by score, highest first.</div>
+      <div class="rlist" id="routeList"></div>
+
+      <h2>Designated uphill routes</h2>
+      <div class="rlist" id="upList"></div>
+      <div class="tip muted small" style="margin-top:6px">Whistler Blackcomb only allows uphill travel inside the ski area boundary on signed routes.</div>
+
+      <h2>Ski and snowboard runs</h2>
+      <div class="card">
+        <div class="rowf"><div class="seg" id="mtnSeg"><button data-m="all" class="on">Both</button><button data-m="Whistler">Whistler</button><button data-m="Blackcomb">Blackcomb</button></div>
+          <label class="sr" for="runSort">Sort runs</label><select id="runSort"><option value="risk">Highest risk first</option><option value="name">A to Z</option></select></div>
+        <div class="rowf" style="margin-top:8px"><label class="sr" for="runQ">Search runs</label><input type="search" class="searchin" id="runQ" placeholder="Search runs"><span class="muted small" id="runCount"></span></div>
+        <div class="tip muted small" style="margin-top:8px">Tap a run on the map or in the list to score it. Ski patrol does avalanche control on open runs, so the score shows the slope as if it were uncontrolled.</div>
+      </div>
+      <div class="rlist" id="runList"></div>
+      <button class="btn ghost sm" id="runMore" style="margin-top:8px">Show more</button>
+
+      <h2>New route</h2>
+      <div class="card">
+        <div class="rowf">
+          <button class="btn sm" id="drawBtn">Draw on map</button>
+          <label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label>
+        </div>
+        <div class="rowf" id="drawCtl" style="margin-top:8px;display:none">
+          <span class="muted small" id="drawCount">0 points</span>
+          <button class="btn ghost sm" id="drawUndo">Undo</button>
+          <button class="btn ghost sm" id="drawClear">Clear</button>
+          <button class="btn sm" id="drawDone">Assess route</button>
+        </div>
+        <div class="err" id="routeErr" role="alert"></div>
+        <div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="removeAll" style="display:none">Remove all my routes</button></div>
+        <div class="tip muted small" style="margin-top:6px">Drawn, uploaded and safest routes can be removed from the list (✕), from their assessment, or all at once here.</div>
+      </div>
+
+      <h2>Ideal safest route</h2>
+      <div class="card">
+        <div class="tip muted small" style="margin-bottom:8px">Pick start and end on the map, or open an existing route and use “Find a safer line”.</div>
+        <div class="rowf"><button class="btn ghost sm" id="setStart">Set start</button><button class="btn ghost sm" id="setEnd">Set end</button><span class="muted small" id="seLabel">Tap the map after each button</span></div>
+        <div style="margin-top:10px" class="small"><div class="rowf" style="justify-content:space-between"><span>Shortest</span><span id="wVal" class="muted"></span><span>Safest</span></div>
+        <label class="sr" for="wSlider">Safety weight</label><input type="range" id="wSlider" min="0" max="100" value="75"></div>
+        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="findBtn" disabled>Find route</button><span class="muted small" id="findMsg"></span></div>
+      </div>
+
+      <div id="assess" data-free="1"></div>
+    </div>
+
+    <div class="pane" id="pane-print" role="tabpanel">
+      <h2>3D print</h2>
+      <p class="tip small">Download an STL of the whole mountain, or of one section you choose, to print. Routes stand up as smooth, rounded ridges you can see and feel. The terrain surface itself is plain, with no risk texture. Preview print shows the exact model on the map before you download it.</p>
+      <div class="card">
+        <div class="small" style="color:var(--gold2)">Print area</div>
+        <div class="rowf" style="margin-top:6px">
+          <button class="btn sm" id="areaBtn">Select area on map</button>
+          <button class="btn ghost sm" id="areaAll" disabled>Whole mountain</button>
+        </div>
+        <div class="muted small" id="areaInfo" style="margin-top:6px"></div>
+        <div class="rowf" style="margin-top:12px"><label class="small" for="printW">Width</label>
+          <select id="printW"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></div>
+        <div class="rowf" style="margin-top:8px"><label class="small" for="printV">Height exaggeration</label>
+          <input type="range" id="printV" min="1" max="3" step="0.1" value="1.5" style="flex:1;min-width:80px" aria-describedby="printVV"><span class="small" id="printVV" style="min-width:34px;text-align:right">1.5×</span></div>
+        <div class="muted small" id="printDims" style="margin-top:6px"></div>
+        <div class="muted small" id="printNote" style="margin-top:6px"></div>
+        <div class="small" style="margin-top:10px;color:var(--gold2)">Raised routes</div>
+        <div id="printList" style="margin-top:4px"></div>
+        <div class="tip muted small" style="margin-top:6px">Select a route in the Routes tab to add it. Your drawn routes and the safest route are included when they exist. With a section chosen, only routes that cross it are shown, trimmed at its edge.</div>
+        <div class="rowf" style="margin-top:12px"><button class="btn" id="printBtn">Download STL</button><button class="btn ghost" id="pvBtn">Preview print</button></div>
+        <div class="small" id="printMsg" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="pane method" id="pane-method" role="tabpanel">
       <h2>Live data sources</h2>
       <div class="card">
         <div class="status" id="liveStatus"></div>
@@ -259,120 +392,6 @@ a{color:var(--gold2)}
         </form>
       </div>
 
-      <h2>Avalanche problems</h2>
-      <div class="muted small" id="probSrc" style="margin:-4px 0 6px"></div>
-      <div id="probs"></div>
-
-      <h2>Weather at the selected time</h2>
-      <div class="muted small" style="margin:-4px 0 6px" id="wxSrc"></div>
-      <div class="stats" id="wxStats"></div>
-
-      <h2>60 days before the selected date</h2>
-      <div class="card">
-        <div class="muted small" id="seasonHead">Waiting for weather…</div>
-        <canvas id="seasonCv" style="width:100%;height:190px;display:block;margin-top:8px" role="img" aria-label="Chart of new snow and snow depth over the last 60 days"></canvas>
-        <div class="small" id="seasonLegend" style="margin-top:6px"></div>
-        <div class="small muted" style="margin-top:10px">Recent loading by elevation band and aspect (0 none, 1 = at a trigger threshold)</div>
-        <div id="seasonGrid" style="margin-top:4px"></div>
-        <div class="small" id="seasonText" style="margin-top:8px"></div>
-      </div>
-
-      <h2>Buried weak layers (modelled)</h2>
-      <div class="muted small" style="margin:-4px 0 6px">Layers the model tracks from 1 October: surface hoar and near-surface facets formed on clear, cold nights, crusts from rain or sun, and facets near the ground in a thin, cold snowpack. Not observed; Avalanche Canada's forecast is the reference.</div>
-      <div class="rlist" id="layerList"></div>
-
-      <h2>Field reports near Whistler</h2>
-      <div class="muted small" style="margin:-4px 0 6px">Avalanche Canada Mountain Information Network (MIN) reports within 20 km, in the 31 days before the selected date.</div>
-      <div class="rlist" id="minList"></div>
-
-      <h2>Avalanche history near Whistler</h2>
-      <div class="rlist" id="histList"></div>
-      <div class="muted small" style="margin-top:6px">Recorded incidents and accidents in the map area. Locations are approximate. Full records: <a href="https://incidents.avalanche.ca" target="_blank" rel="noopener">Avalanche Canada fatal incidents database</a>.</div>
-    </div>
-
-    <div class="pane" id="pane-routes" role="tabpanel">
-      <h2>Trip timing</h2>
-      <div class="card">
-        <div class="rowf">
-          <div class="field"><label for="startTime">Start time</label><input type="time" id="startTime" value="07:00" style="background:var(--navy);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit"></div>
-          <div class="field"><label for="paceSel">Pace</label><select id="paceSel"><option value="normal">Normal (Munter 4 up, 6 down)</option><option value="deep">Deep snow or snowshoe (2 up, 3 down)</option></select></div>
-        </div>
-        <div class="small" id="tripDay" style="margin-top:8px"></div>
-        <div class="muted small" style="margin-top:6px">Used for travel time and exposure on the trip day. Warming on sunny slopes follows the hourly forecast for that day. Change the day in Conditions, 7-day forecast.</div>
-      </div>
-
-      <h2>Hiking and backcountry routes</h2>
-      <div class="muted small" style="margin:-4px 0 6px">Summer and winter routes, all scored in the selected day's winter conditions. Sorted by score, highest first.</div>
-      <div class="rlist" id="routeList"></div>
-
-      <h2>Designated uphill routes</h2>
-      <div class="rlist" id="upList"></div>
-      <div class="muted small" style="margin-top:6px">Whistler Blackcomb only allows uphill travel inside the ski area boundary on signed routes.</div>
-
-      <h2>Ski and snowboard runs</h2>
-      <div class="card">
-        <div class="rowf"><div class="seg" id="mtnSeg"><button data-m="all" class="on">Both</button><button data-m="Whistler">Whistler</button><button data-m="Blackcomb">Blackcomb</button></div>
-          <label class="sr" for="runSort">Sort runs</label><select id="runSort"><option value="risk">Highest risk first</option><option value="name">A to Z</option></select></div>
-        <div class="rowf" style="margin-top:8px"><label class="sr" for="runQ">Search runs</label><input type="search" class="searchin" id="runQ" placeholder="Search runs"><span class="muted small" id="runCount"></span></div>
-        <div class="muted small" style="margin-top:8px">Tap a run on the map or in the list to score it. Ski patrol does avalanche control on open runs, so the score shows the slope as if it were uncontrolled.</div>
-      </div>
-      <div class="rlist" id="runList"></div>
-      <button class="btn ghost sm" id="runMore" style="margin-top:8px">Show more</button>
-
-      <h2>New route</h2>
-      <div class="card">
-        <div class="rowf">
-          <button class="btn sm" id="drawBtn">Draw on map</button>
-          <label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label>
-        </div>
-        <div class="rowf" id="drawCtl" style="margin-top:8px;display:none">
-          <span class="muted small" id="drawCount">0 points</span>
-          <button class="btn ghost sm" id="drawUndo">Undo</button>
-          <button class="btn ghost sm" id="drawClear">Clear</button>
-          <button class="btn sm" id="drawDone">Assess route</button>
-        </div>
-        <div class="err" id="routeErr" role="alert"></div>
-        <div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="removeAll" style="display:none">Remove all my routes</button></div>
-        <div class="muted small" style="margin-top:6px">Drawn, uploaded and safest routes can be removed from the list (✕), from their assessment, or all at once here.</div>
-      </div>
-
-      <h2>Ideal safest route</h2>
-      <div class="card">
-        <div class="muted small" style="margin-bottom:8px">Pick start and end on the map, or open an existing route and use “Find a safer line”.</div>
-        <div class="rowf"><button class="btn ghost sm" id="setStart">Set start</button><button class="btn ghost sm" id="setEnd">Set end</button><span class="muted small" id="seLabel">Tap the map after each button</span></div>
-        <div style="margin-top:10px" class="small"><div class="rowf" style="justify-content:space-between"><span>Shortest</span><span id="wVal" class="muted"></span><span>Safest</span></div>
-        <label class="sr" for="wSlider">Safety weight</label><input type="range" id="wSlider" min="0" max="100" value="75"></div>
-        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="findBtn" disabled>Find route</button><span class="muted small" id="findMsg"></span></div>
-      </div>
-
-      <div id="assess" data-free="1"></div>
-    </div>
-
-    <div class="pane" id="pane-print" role="tabpanel">
-      <h2>3D print</h2>
-      <p class="small">Download an STL of the whole mountain, or of one section you choose, to print. Routes stand up as smooth, rounded ridges you can see and feel. The terrain surface itself is plain, with no risk texture. Preview print shows the exact model on the map before you download it.</p>
-      <div class="card">
-        <div class="small" style="color:var(--gold2)">Print area</div>
-        <div class="rowf" style="margin-top:6px">
-          <button class="btn sm" id="areaBtn">Select area on map</button>
-          <button class="btn ghost sm" id="areaAll" disabled>Whole mountain</button>
-        </div>
-        <div class="muted small" id="areaInfo" style="margin-top:6px"></div>
-        <div class="rowf" style="margin-top:12px"><label class="small" for="printW">Width</label>
-          <select id="printW"><option value="100">100 mm</option><option value="150" selected>150 mm</option><option value="200">200 mm</option></select></div>
-        <div class="rowf" style="margin-top:8px"><label class="small" for="printV">Height exaggeration</label>
-          <input type="range" id="printV" min="1" max="3" step="0.1" value="1.5" style="flex:1;min-width:80px" aria-describedby="printVV"><span class="small" id="printVV" style="min-width:34px;text-align:right">1.5×</span></div>
-        <div class="muted small" id="printDims" style="margin-top:6px"></div>
-        <div class="muted small" id="printNote" style="margin-top:6px"></div>
-        <div class="small" style="margin-top:10px;color:var(--gold2)">Raised routes</div>
-        <div id="printList" style="margin-top:4px"></div>
-        <div class="muted small" style="margin-top:6px">Select a route in the Routes tab to add it. Your drawn routes and the safest route are included when they exist. With a section chosen, only routes that cross it are shown, trimmed at its edge.</div>
-        <div class="rowf" style="margin-top:12px"><button class="btn" id="printBtn">Download STL</button><button class="btn ghost" id="pvBtn">Preview print</button></div>
-        <div class="small" id="printMsg" style="margin-top:8px"></div>
-      </div>
-    </div>
-
-    <div class="pane method" id="pane-method" role="tabpanel">
       <h2>What the map shows</h2>
       <p>Each 30 m cell gets a relative <b>risk index from 0 to 100</b>. It combines how likely an avalanche is to start there or reach there (terrain), how unstable the snowpack is (conditions), and how bad the outcome would be (consequence). It is a comparison tool, not a probability.</p>
       <p>The map is a 3D model of the elevation data, drawn as a 60 m mesh with no vertical exaggeration. The risk or ATES layer, 100 m contours and hillshade are draped over it at 15 m detail.</p>
@@ -971,7 +990,8 @@ function pickLine(sx,sy,tol){
 
 /* pointer interaction: taps on the canvas (rotation, zoom and pan come from OrbitControls) */
 let downAt=null, nPtr=0, multi=false, hoverReq=null;
-const helpEl=document.getElementById('help'); let helpT=setTimeout(()=>helpEl.style.opacity=0,9000);
+const helpEl=document.getElementById('help');
+{ const dbx=document.getElementById('dangerBox'), mw=document.getElementById('mapwrap'), setH=()=>mw.style.setProperty('--dbh',dbx.offsetHeight+'px'); setH(); if(window.ResizeObserver) new ResizeObserver(setH).observe(dbx); } let helpT=setTimeout(()=>helpEl.style.opacity=0,9000);
 cv.addEventListener('pointerdown',e=>{helpEl.style.opacity=0; nPtr++; if(nPtr>1) multi=true; if(nPtr===1){multi=false; downAt={x:e.offsetX,y:e.offsetY,t:Date.now()};} R3&&(R3.anim=null); hideProbe();});
 const ptrUp=e=>{
   nPtr=Math.max(0,nPtr-1);
@@ -1088,6 +1108,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+b.dataset.t));
   if(b.dataset.t==='routes' && S.selected && S.selected.A && !S.selected.A.area) drawProfile(S.selected.A);
   if(b.dataset.t==='print') printUI();
+  if(b.dataset.t==='snow'&&typeof SEASON!=='undefined'&&SEASON) seasonUI();
   dirty=true;
 });
 /* ---------------- 3D print (STL) ---------------- */
@@ -1341,9 +1362,10 @@ function overallUI(){
         <div class="adv"><b>${A[0]}</b> ${A[1]}</div></div></div>
     <div class="small muted" style="margin:2px 0 4px">${A[2]} ${A[3]}</div>
     ${BANDS.map(([k,label])=>{const v=D[k]; return `<div class="bandrow">${iconImg(v,'')}<div><b>${label}</b><div class="small muted">${ADVICE[v-1][0]}</div></div><span class="badge" style="background:${CLS[v-1].c};color:${v===5?'#fff':'#111'}">${v} · ${DANGER[v-1]}</span></div>`;}).join('')}`;
-  const h=document.getElementById('hdrRisk');
-  h.innerHTML=`${DICON[top]?`<img src="${DICON[top]}" alt="">`:''}<span><span class="muted">Overall danger${PLAN&&PLAN.k?' · '+new Date(PLAN.date+'T12:00').toLocaleDateString([], {weekday:'short'}):''}</span><br><b>${top} · ${DANGER[top-1]}</b> <span class="muted">${src}</span></span>`;
-  h.setAttribute('aria-label',`Overall avalanche danger ${top}, ${DANGER[top-1]}, ${src}. Open details`);
+  const dbx=document.getElementById('dangerBox'), dd=PLAN?new Date(PLAN.date+'T12:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}):'';
+  dbx.innerHTML=`<div class="t">Overall avalanche danger</div><div class="top">${DICON[top]?`<img src="${DICON[top]}" alt="">`:''}<div><div class="lv">${top} · ${DANGER[top-1]}</div><div class="muted">${dd}${dd?' · ':''}${src}</div></div></div>
+    <div class="bands">${BANDS.map(([k,label])=>{const v=D[k]; return `<span>${label}</span><span><span class="sw" style="background:${CLS[v-1].c}"></span>${v} · ${DANGER[v-1]}</span>`;}).join('')}</div>`;
+  dbx.setAttribute('aria-label',`Overall avalanche danger ${top}, ${DANGER[top-1]}, ${src}. Open details`);
   rateSegUI();
 }
 function rateSegUI(){
@@ -2189,7 +2211,7 @@ function tripDayUI(){
   el.innerHTML=`Trip day: <b>${new Date(PLAN.date+'T12:00').toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'})}</b>${PLAN.k?` (forecast, day ${PLAN.k+1})`:''} · danger ${top} · ${DANGER[top-1]} ${S.dangerFrom==='avcan'?'(Avalanche Canada)':'(modelled)'}`;
 }
 document.querySelectorAll('#rateSeg button').forEach(b=>b.onclick=()=>{ if(b.disabled) return; S.rateSrc=b.dataset.r; setPlan(S.plan||0,true); });
-document.getElementById('hdrRisk').onclick=()=>{ document.querySelector('.tabs button[data-t="cond"]').click(); const h=document.getElementById('h-overall'); openSection(h); h.scrollIntoView({behavior:'smooth',block:'start'}); h.querySelector('button')?.focus({preventScroll:true}); };
+document.getElementById('dangerBox').onclick=()=>{ document.querySelector('.tabs button[data-t="cond"]').click(); const h=document.getElementById('h-overall'); openSection(h); h.scrollIntoView({behavior:'smooth',block:'start'}); h.querySelector('button')?.focus({preventScroll:true}); };
 
 /* ---------------- manual weather station entry ---------------- */
 (function(){
@@ -2223,6 +2245,8 @@ document.getElementById('hdrRisk').onclick=()=>{ document.querySelector('.tabs b
 /* ---------------- collapsible sections ---------------- */
 const CHEV='<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 function secStore(k,v){ try{ if(v===undefined) return localStorage.getItem('sec:'+k); localStorage.setItem('sec:'+k,v); }catch(e){ return null; } }
+const SEC_OPEN={'pane-cond':['Overall avalanche danger','7-day forecast and trip planner','Avalanche problems']};
+function secDefault(pane,title){ if(pane==='pane-snow') return false; return SEC_OPEN[pane]?SEC_OPEN[pane].includes(title):true; }
 function setupSections(){
   document.querySelectorAll('.pane').forEach(pane=>{
     const kids=[...pane.children]; let n=0;
@@ -2233,16 +2257,18 @@ function setupSections(){
       const body=document.createElement('div'); body.className='sec-b'; body.id=pane.id+'-s'+(n++);
       let j=i+1; while(j<kids.length&&kids[j].tagName!=='H2'&&!kids[j].dataset.free){ body.appendChild(kids[j]); j++; }
       h.after(body);
-      const title=h.textContent, key=pane.id+':'+title, open=secStore(key)!=='0';
+      const title=h.textContent, key=pane.id+':'+title, st=secStore(key), open=st==null?secDefault(pane.id,title):st!=='0';
       h.style.margin='0'; h.innerHTML=`<button type="button" class="sec-h" aria-expanded="${open}" aria-controls="${body.id}">${CHEV}<span></span></button>`;
       h.querySelector('span').textContent=title; body.hidden=!open;
-      h.querySelector('button').onclick=e=>{ const o=e.currentTarget.getAttribute('aria-expanded')!=='true'; toggleSec(h,o); if(o&&pane.id==='pane-cond') seasonUI(); };
+      if(body.querySelector('.tip')){ h.style.display='flex'; h.style.alignItems='center'; const ib=document.createElement('button'); ib.type='button'; ib.className='ibtn'; ib.textContent='i'; ib.title='About this section'; ib.setAttribute('aria-label','About '+title); ib.setAttribute('aria-expanded','false');
+        ib.onclick=()=>{ const on=!body.classList.contains('tipon'); body.classList.toggle('tipon',on); ib.setAttribute('aria-expanded',on); if(on&&body.hidden) toggleSec(h,true); }; h.appendChild(ib); }
+      h.querySelector('button').onclick=e=>{ const o=e.currentTarget.getAttribute('aria-expanded')!=='true'; toggleSec(h,o); if(o&&pane.id==='pane-snow') seasonUI(); };
     }
     if(n>1) pane.prepend(bar);
-    bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{ pane.querySelectorAll(':scope > h2').forEach(h=>toggleSec(h,b.dataset.a==='1')); if(pane.id==='pane-cond') seasonUI(); });
+    bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{ pane.querySelectorAll(':scope > h2').forEach(h=>toggleSec(h,b.dataset.a==='1')); if(pane.id==='pane-snow') seasonUI(); });
   });
 }
-function toggleSec(h,open){ const b=h.querySelector('button.sec-h'); if(!b) return; b.setAttribute('aria-expanded',open); const body=document.getElementById(b.getAttribute('aria-controls')); if(body) body.hidden=!open; secStore(h.closest('.pane').id+':'+h.textContent,open?'1':'0'); }
+function toggleSec(h,open){ const b=h.querySelector('button.sec-h'); if(!b) return; b.setAttribute('aria-expanded',open); const body=document.getElementById(b.getAttribute('aria-controls')); if(body) body.hidden=!open; secStore(h.closest('.pane').id+':'+(h.querySelector('.sec-h span')||h).textContent,open?'1':'0'); }
 function openSection(h){ toggleSec(h,true); }
 
 /* ---------------- removing routes ---------------- */
