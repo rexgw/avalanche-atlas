@@ -313,30 +313,27 @@ a{color:var(--gold2)}
       <div class="rlist" id="runList"></div>
       <button class="btn ghost sm" id="runMore" style="margin-top:8px">Show more</button>
 
-      <h2>New route</h2>
+      <h2>Plan a route</h2>
       <div class="card">
-        <div class="rowf">
-          <button class="btn sm" id="drawBtn">Draw on map</button>
-          <label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label>
-        </div>
+        <div class="tip muted small" style="margin-bottom:8px">Set a start and an end on the map, then draw the line yourself or let the model find the safest line between them. You can also upload a GPX track, or open an existing route and use “Find a safer line”. Drawn, uploaded and safest routes can be removed from the list (✕), from their assessment, or all at once here.</div>
+        <div class="rowf"><label class="btn ghost sm" style="cursor:pointer">Upload GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,text/xml" hidden></label></div>
+        <div class="small" style="margin-top:12px;color:var(--gold2)">1. Start and end</div>
+        <div class="rowf" style="margin-top:6px"><button class="btn ghost sm" id="setStart">Set start</button><button class="btn ghost sm" id="setEnd">Set end</button><span class="muted small" id="seLabel">Tap the map after each button</span></div>
+        <div class="small" style="margin-top:12px;color:var(--gold2)">2. Make the line</div>
+        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="drawBtn" disabled>Draw it myself</button></div>
         <div class="rowf" id="drawCtl" style="margin-top:8px;display:none">
           <span class="muted small" id="drawCount">0 points</span>
           <button class="btn ghost sm" id="drawUndo">Undo</button>
           <button class="btn ghost sm" id="drawClear">Clear</button>
           <button class="btn sm" id="drawDone">Assess route</button>
         </div>
+        <div class="muted small" style="margin:8px 0 2px">or</div>
+        <div class="small" id="wLabel">Safety weight</div>
+        <div class="seg" id="wSeg" role="group" aria-labelledby="wLabel" style="margin-top:4px"><button type="button" data-w="0" aria-pressed="false">0%</button><button type="button" data-w="25" aria-pressed="false">25%</button><button type="button" data-w="50" aria-pressed="false">50%</button><button type="button" data-w="75" aria-pressed="true" class="on">75%</button><button type="button" data-w="100" aria-pressed="false">100%</button></div>
+        <div class="muted small" id="wVal" style="margin-top:4px"></div>
+        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="findBtn" disabled>Find safest line</button><span class="muted small" id="findMsg"></span></div>
         <div class="err" id="routeErr" role="alert"></div>
         <div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="removeAll" style="display:none">Remove all my routes</button></div>
-        <div class="tip muted small" style="margin-top:6px">Drawn, uploaded and safest routes can be removed from the list (✕), from their assessment, or all at once here.</div>
-      </div>
-
-      <h2>Ideal safest route</h2>
-      <div class="card">
-        <div class="tip muted small" style="margin-bottom:8px">Pick start and end on the map, or open an existing route and use “Find a safer line”.</div>
-        <div class="rowf"><button class="btn ghost sm" id="setStart">Set start</button><button class="btn ghost sm" id="setEnd">Set end</button><span class="muted small" id="seLabel">Tap the map after each button</span></div>
-        <div style="margin-top:10px" class="small"><div class="rowf" style="justify-content:space-between"><span>Shortest</span><span id="wVal" class="muted"></span><span>Safest</span></div>
-        <label class="sr" for="wSlider">Safety weight</label><input type="range" id="wSlider" min="0" max="100" value="75"></div>
-        <div class="rowf" style="margin-top:6px"><button class="btn sm" id="findBtn" disabled>Find route</button><span class="muted small" id="findMsg"></span></div>
       </div>
 
       <div id="assess" data-free="1"></div>
@@ -5519,7 +5516,7 @@ function drawRoutes(){
   for(const R of [...ROUTES,...S.userRoutes]) if(R!==S.selected) add(R,0x0B1F3A,2.4,0xffffff,2.6,2);
   if(S.safe&&S.safe!==S.selected) add(S.safe,0x0E8FA3,3,0xffffff,2.6,2,true);
   if(S.selected) add(S.selected,S.selected===S.safe?0x0E8FA3:0xC9A227,4.2,0x0B1F3A,3,4);
-  if(S.draw.length>1) objs.push(mkLine(drape(S.draw,6),lineMat(0x7B2CBF,3),6));
+  { const dl=S.mode==='draw'&&S.end&&S.draw.length?[...S.draw,S.end]:S.draw; if(dl.length>1) objs.push(mkLine(drape(dl,6),lineMat(0x7B2CBF,3),6)); }
   setGroup('routes',objs);
 }
 
@@ -5561,7 +5558,7 @@ function drawOverlay(){
   }
   if(PA&&(S.mode==='area'||document.getElementById('pane-print').classList.contains('on'))) drawArea();
   const dot=(g,fill,rad,stroke)=>{const s=gridScreen(g[0],g[1]); if(!s)return; octx.beginPath(); octx.arc(s[0],s[1],rad,0,7); octx.fillStyle=fill; octx.fill(); if(stroke){octx.strokeStyle=stroke; octx.lineWidth=2; octx.stroke();}};
-  if(S.mode==='draw'||S.draw.length) S.draw.forEach(p=>dot(p,'#7B2CBF',4.5,'#fff'));
+  if(S.mode==='draw'||S.draw.length) S.draw.slice(1).forEach(p=>dot(p,'#7B2CBF',4.5,'#fff'));
   if(S.start) dot(S.start,'#2bb673',7,'#fff');
   if(S.end) dot(S.end,'#C9A227',7,'#0B1F3A');
   if(hoverPt) dot(hoverPt,'#fff',6,'#0B1F3A');
@@ -5711,12 +5708,12 @@ function openAssess(){
 function setMode(m){
   S.mode=m; cv.classList.toggle('drawing',m!=='inspect');
   const hint=document.getElementById('modehint');
-  const msg={draw:'Tap the terrain to add route points',start:'Tap the terrain to set the start',end:'Tap the terrain to set the end',area:'Drag across the terrain to draw the print area'}[m];
+  const msg={draw:'Tap the terrain to add points between start and end',start:'Tap the terrain to set the start',end:'Tap the terrain to set the end',area:'Drag across the terrain to draw the print area'}[m];
   hint.style.display=msg?'block':'none'; hint.textContent=msg||'';
   hideProbe(); if(R3) R3.controls.enabled=m!=='area';
   const ab=document.getElementById('areaBtn'); if(ab&&typeof printUI==='function'&&G) printUI();
   document.getElementById('drawCtl').style.display = m==='draw'?'flex':'none';
-  document.getElementById('drawBtn').textContent = m==='draw'?'Cancel drawing':'Draw on map';
+  document.getElementById('drawBtn').textContent = m==='draw'?'Cancel drawing':'Draw it myself';
   dirty=true;
 }
 function draw(){ if(R3){ drawRoutes(); } }
@@ -6831,7 +6828,7 @@ function renderAssess0(){
   if(!A){host.innerHTML='<div class="err">Route is outside the mapped area.</div>';return;}
   const tot=A.lenByCls.reduce((a,b)=>a+b,0)||1;
   const seasonNote=R.kind==='osm'&&R.season==='summer'?`<div class="small" style="margin-top:8px;padding:6px 8px;border-radius:6px;background:var(--navy)">Summer route scored in today’s winter conditions. In winter, snow covers the trail and you would follow the same line through the terrain shown here.</div>`:'';
-  const saferBtn=((R.kind==='osm'||R.kind==='user')?`<div class="rowf" style="margin-top:10px"><button class="btn sm" id="saferBtn">Find a safer line</button><span class="muted small">Same start and end, uses the slider in Ideal safest route</span></div>`:'')+((R.kind==='user'||R.kind==='safe')?`<div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="rmBtn">Remove this route</button></div>`:'');
+  const saferBtn=((R.kind==='osm'||R.kind==='user')?`<div class="rowf" style="margin-top:10px"><button class="btn sm" id="saferBtn">Find a safer line</button><span class="muted small">Same start and end, uses the slider in Plan a route</span></div>`:'')+((R.kind==='user'||R.kind==='safe')?`<div class="rowf" style="margin-top:8px"><button class="btn ghost sm" id="rmBtn">Remove this route</button></div>`:'');
   const runNote=R.kind==='run'?`<div class="small" style="margin-top:8px;padding:6px 8px;border-radius:6px;background:var(--navy)">In-bounds run. Whistler Blackcomb ski patrol does avalanche control here, so an open run carries much less risk than this score. The score shows the slope as if it were uncontrolled, which is close to how it behaves when closed or before control work.</div>`:'';
   if(A.area){
     host.innerHTML=`<h2>Assessment</h2>
@@ -6987,14 +6984,14 @@ function focusRoute(R){
 }
 
 /* drawing */
-function updDraw(){document.getElementById('drawCount').textContent=S.draw.length+' point'+(S.draw.length===1?'':'s');}
-document.getElementById('drawBtn').onclick=()=>{ if(S.mode==='draw'){S.draw=[];setMode('inspect');draw();return;} S.draw=[]; updDraw(); setMode('draw'); document.getElementById('routeErr').textContent=''; };
-document.getElementById('drawUndo').onclick=()=>{S.draw.pop();updDraw();draw();};
-document.getElementById('drawClear').onclick=()=>{S.draw=[];updDraw();draw();};
+function updDraw(){const n=Math.max(0,S.draw.length-1); document.getElementById('drawCount').textContent=n+' point'+(n===1?'':'s')+' between start and end';}
+document.getElementById('drawBtn').onclick=()=>{ if(S.mode==='draw'){S.draw=[];setMode('inspect');draw();return;} if(!(S.start&&S.end)){document.getElementById('routeErr').textContent='Set a start and an end first.';return;} S.draw=[S.start]; updDraw(); setMode('draw'); document.getElementById('routeErr').textContent=''; draw(); };
+document.getElementById('drawUndo').onclick=()=>{if(S.draw.length>1)S.draw.pop();updDraw();draw();};
+document.getElementById('drawClear').onclick=()=>{S.draw=S.start?[S.start]:[];updDraw();draw();};
 document.getElementById('drawDone').onclick=()=>{
-  if(S.draw.length<2){document.getElementById('routeErr').textContent='Add at least two points.';return;}
+  if(!(S.start&&S.end&&S.draw.length)){document.getElementById('routeErr').textContent='Set a start and an end first.';return;}
   const n=S.userRoutes.filter(r=>r.kind==='user').length+1;
-  const R={id:'u'+Date.now(),name:'New route '+n,kind:'user',note:'Drawn on the map.',g:S.draw.slice()};
+  const R={id:'u'+Date.now(),name:'New route '+n,kind:'user',note:'Drawn on the map.',g:[...S.draw,S.end]};
   S.userRoutes.push(R); S.selected=R; S.draw=[]; setMode('inspect'); routeListUI(); renderAssess(); drawRoutes();
 };
 document.getElementById('gpxIn').onchange=async e=>{
@@ -7017,11 +7014,15 @@ document.getElementById('gpxIn').onchange=async e=>{
 /* safest route */
 function updSE(){
   document.getElementById('findBtn').disabled=!(S.start&&S.end);
+  if(S.mode!=='draw') document.getElementById('drawBtn').disabled=!(S.start&&S.end);
   document.getElementById('seLabel').textContent = S.start&&S.end?'Start and end set':S.start?'Start set':S.end?'End set':'Tap the map after each button';
 }
-document.getElementById('setStart').onclick=()=>{S.saferFor=null; setMode('start');};
-document.getElementById('setEnd').onclick=()=>setMode('end');
-const wSl=document.getElementById('wSlider'); const wLbl=()=>document.getElementById('wVal').textContent=wSl.value+'% safety weight'; wSl.oninput=wLbl;
+document.getElementById('setStart').onclick=()=>{S.saferFor=null; S.draw=[]; setMode('start');};
+document.getElementById('setEnd').onclick=()=>{S.draw=[]; setMode('end');};
+const wSl={value:75};
+const wLbl=()=>{ document.getElementById('wVal').textContent=({0:'Shortest line. Ignores the risk map, still avoids steep climbs',25:'Mostly shortest',50:'Balanced',75:'Mostly safest',100:'Lowest-risk line, may take long detours'})[wSl.value];
+  document.querySelectorAll('#wSeg button').forEach(b=>{const on=+b.dataset.w===wSl.value; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);}); };
+document.querySelectorAll('#wSeg button').forEach(b=>b.onclick=()=>{ wSl.value=+b.dataset.w; wLbl(); });
 const workerSrc=`
 onmessage=e=>{
   const {W,H,res,slope,elev,score,s,t,a}=e.data;
