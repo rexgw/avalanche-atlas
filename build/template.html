@@ -207,7 +207,7 @@ a{color:var(--gold2)}
     <div class="maptools">
       <div class="seg" id="layerSeg"><button data-l="risk" class="on">Risk heat map</button><button data-l="ates">ATES terrain</button></div>
       <div class="seg toggle"><button id="runsTog" class="on" aria-pressed="true">Ski runs</button></div>
-      <div class="seg toggle"><button id="forestTog" class="on" aria-pressed="true">Forest</button></div>
+      <div class="seg toggle"><button id="forestTog" aria-pressed="false">Forest</button></div>
       <div class="seg toggle"><button id="wxTog" aria-pressed="false">Weather animation</button></div>
     </div>
     <div class="wxbar" id="wxbar" role="group" aria-label="Weather animation controls">
@@ -412,7 +412,7 @@ a{color:var(--gold2)}
         <li><b>Release areas:</b> fuzzy slope membership peaking near 40° (about 0.5 at 29° and 51°), reduced on very rough terrain and below treeline.</li>
         <li><b>Runout exposure:</b> energy-line propagation downhill from release areas using a <code>24°</code> travel angle above treeline and <code>28°</code> below (forest friction proxy). This catches valley floors and lakeshores under big slopes.</li>
         <li><b>Glaciers:</b> OpenStreetMap glacier outlines (natural=glacier), drawn as a blue outline with light hatching on both map layers. They raise the ATES class: any glacier is at least Challenging, and glacier steeper than 25° is Complex as a stand-in for broken ice and icefalls, which are not mapped. Glaciers do not change the avalanche risk index, because crevasse hazard is not avalanche hazard. OSM outlines can be out of date as glaciers retreat.</li>
-        <li><b>Forest:</b> tree cover from ESA WorldCover 10 m (2021, class "Tree cover"), drawn as a dark green outline with hatching on both map layers; the Forest button above the map turns it on and off. A 30 m map cell counts as forest when at least half of the 10 m pixels in it are tree cover. Forest is drawn only: the risk index and ATES still use the elevation stand-in for forest (below 1500 m forested, 1500 to 1900 m partly, above 1900 m open). Clearings, cut blocks or burns since 2021 are not shown, and open glades still count as forest if most of the cell is trees.</li>
+        <li><b>Forest:</b> tree cover from ESA WorldCover 10 m (2021, class "Tree cover"), drawn as a dark green outline with hatching on both map layers; the Forest button above the map turns it on (off when the page loads). A 30 m map cell counts as forest when at least half of the 10 m pixels in it are tree cover. Forest is drawn only: the risk index and ATES still use the elevation stand-in for forest (below 1500 m forested, 1500 to 1900 m partly, above 1900 m open). Clearings, cut blocks or burns since 2021 are not shown, and open glades still count as forest if most of the cell is trees.</li>
         <li><b>Terrain traps:</b> gullies (concave curvature), cliffs (&gt;50°), and abrupt flats below steep slopes.</li>
         <li><b>ATES class:</b> the three classes of the Parks Canada Avalanche Terrain Exposure Scale (technical model v1-04): Simple, Challenging, Complex. ATES rates terrain at route scale, so each 30 m cell is rated from the terrain within about 150 m. The scale's italic "default" descriptors force a class or higher:
           <ul>
@@ -557,7 +557,7 @@ const S = {
     {type:'wind', bands:{alp:1,tl:1,btl:0}, asp:[1,1,1,0,0,0,0,0], like:2, size:2}],
   wx:{hn24:15, hn72:35, wind:35, windDir:5, temp:-6, fl:900},
   source:'example', dangerFrom:'example', layer:'risk', mode:'inspect',
-  act:'hike', riseAt:null, draw:[], start:null, end:null, selected:null, userRoutes:[], safe:null, showRuns:true, showForest:true, preview:false, mtn:'all', runQ:'', runSort:'low', runShown:25
+  act:'hike', riseAt:null, draw:[], start:null, end:null, selected:null, userRoutes:[], safe:null, showRuns:true, showForest:false, preview:false, mtn:'all', runQ:'', runSort:'low', runShown:25
 };
 
 /* ---------------- data decode ---------------- */
