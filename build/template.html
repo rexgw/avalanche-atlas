@@ -1375,7 +1375,6 @@ function overallUI(){
       <div style="min-width:0"><div class="small muted">${day}${day?' · ':''}${src}</div>
         <div class="lv">${top} · ${DANGER[top-1]}</div>
         <div class="adv"><b>${A[0]}</b> ${A[1]}</div></div></div>
-    <div class="small muted" style="margin:2px 0 4px">${A[2]} ${A[3]}</div>
     ${BANDS.map(([k,label])=>{const v=D[k]; return `<div class="bandrow">${iconImg(v,'')}<div><b>${label}</b><div class="small muted">${ADVICE[v-1][0]}</div></div><span class="badge" style="background:${CLS[v-1].c};color:${v===5?'#fff':'#111'}">${v} · ${DANGER[v-1]}</span></div>`;}).join('')}`;
   const dbx=document.getElementById('dangerBox'), dd=PLAN?new Date(PLAN.date+'T12:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'}):'';
   dbx.innerHTML=`<div class="t">Overall avalanche danger</div><div class="top">${DICON[top]?`<img src="${DICON[top]}" alt="">`:''}<div><div class="lv">${top} · ${DANGER[top-1]}</div><div class="muted">${dd}${dd?' · ':''}${src}</div></div></div>
