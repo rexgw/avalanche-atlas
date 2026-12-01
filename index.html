@@ -6118,7 +6118,7 @@ function srcLabel(){
   if(ds){
     const avNone=PLAN&&!avFor(PLAN.date);
     if(S.dangerFrom==='avcan') ds.innerHTML='From the Avalanche Canada forecast, Sea-to-Sky region'+(AVC.issued?', issued '+new Date(AVC.issued).toLocaleDateString():'')+'. <a href="'+(AVC.url||'https://avalanche.ca/forecasts')+'" target="_blank" rel="noopener">Read the full forecast</a>.';
-    else ds.innerHTML='<span style="color:#F79218;font-weight:600">Modelled, not an official rating.</span> '+(avNone?(PLAN&&PLAN.k>2?'Avalanche Canada forecasts at most 3 days ahead. ':(AVC.status||'No Avalanche Canada rating was issued for this day')+'. '):'Showing the model by your choice. ')+(ACC?`In testing on ${ACC.tested_on} (${ACC.months}), the model matched Avalanche Canada exactly on ${Math.round(ACC.exact*100)}% of band ratings and was within one level on ${Math.round(ACC.within1*100)}%. ${ACC.beats_benchmark?'It did better than simply using the usual rating for the month.':'It did <b>not</b> do better than simply using the usual rating for the month.'} See Method for details.`:'Its accuracy has not been tested yet.');
+    else ds.innerHTML='<span style="color:#F79218;font-weight:600">Modelled, not an official rating.</span> '+(avNone?(PLAN&&PLAN.k>2?'Avalanche Canada forecasts at most 3 days ahead.':(AVC.status||'No Avalanche Canada rating was issued for this day')+'.'):'');
   }
 }
 function liveUI(){
