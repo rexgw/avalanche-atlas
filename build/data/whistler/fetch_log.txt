@@ -25,3 +25,7 @@ OK   weather
      glaciers: 52 elements
 OK   glaciers
 OK   weather
+     glaciers: 52 elements
+OK   glaciers
+FAIL worldcover: RuntimeError("study area spans several WorldCover tiles: ['N48W126', 'N48W123']")
+FAIL weather: URLError(TimeoutError('_ssl.c:994: The handshake operation timed out'))
