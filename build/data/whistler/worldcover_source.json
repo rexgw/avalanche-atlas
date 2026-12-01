@@ -1,0 +1,18 @@
+{
+ "source": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N48W123_Map.tif",
+ "product": "ESA WorldCover 10 m 2021 v200",
+ "license": "CC BY 4.0",
+ "attribution": "ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+ "class_share": {
+  "10": 0.564,
+  "20": 0.0,
+  "30": 0.054,
+  "40": 0.0,
+  "50": 0.007,
+  "60": 0.175,
+  "70": 0.124,
+  "80": 0.026,
+  "90": 0.0,
+  "100": 0.052
+ }
+}

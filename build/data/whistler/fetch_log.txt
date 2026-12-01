@@ -29,3 +29,9 @@ OK   weather
 OK   glaciers
 FAIL worldcover: RuntimeError("study area spans several WorldCover tiles: ['N48W126', 'N48W123']")
 FAIL weather: URLError(TimeoutError('_ssl.c:994: The handshake operation timed out'))
+     glaciers: 52 elements
+OK   glaciers
+     worldcover: https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N48W123_Map.tif
+     worldcover classes (share): {10: 0.564, 20: 0.0, 30: 0.054, 40: 0.0, 50: 0.007, 60: 0.175, 70: 0.124, 80: 0.026, 90: 0.0, 100: 0.052}
+OK   worldcover
+FAIL weather: URLError(TimeoutError('_ssl.c:994: The handshake operation timed out'))
