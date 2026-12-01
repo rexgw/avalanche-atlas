@@ -192,6 +192,29 @@ if os.path.exists(gpath):
     glac = np.array(img, dtype=np.uint8)
 print("glacier polygons", n_gl, "share of map", round(float(glac.mean()), 3))
 
+# ---------- forest (ESA WorldCover 10 m 2021, class 10 = tree cover), optional ----------
+# Each 30 m cell takes the share of its 3 x 3 WorldCover pixels (sampled at their centres) that are
+# tree cover; a cell is forest when at least half of them are. Drawn on the map only: the risk
+# index and ATES still use the elevation forest proxy above.
+forest = np.zeros(z.shape, dtype=np.uint8)
+n_fc = None
+wpath = os.path.join(os.path.dirname(os.path.abspath(dem_path)), "worldcover.tif")
+if os.path.exists(wpath):
+    with rasterio.open(wpath) as wsrc:
+        wc = wsrc.read(1); inv = ~wsrc.transform
+        acc = np.zeros(z.shape, dtype=np.float32)
+        jj, ii = np.mgrid[0:H, 0:W]
+        for dy in (-1/3, 0, 1/3):
+            for dx in (-1/3, 0, 1/3):
+                lon = LON_W + (ii + 0.5 + dx) * RES / MX
+                lat = LAT_N - (jj + 0.5 + dy) * RES / MY
+                c, r = inv * (lon, lat)
+                c = np.clip(np.floor(c).astype(int), 0, wc.shape[1] - 1); r = np.clip(np.floor(r).astype(int), 0, wc.shape[0] - 1)
+                acc += (wc[r, c] == 10)
+        forest = (acc / 9.0 >= 0.5).astype(np.uint8)
+    n_fc = round(float(forest.mean()), 3)
+print("forest share of map", n_fc)
+
 # ---------- ATES v1-04 technical model, three classes ----------
 # 0 Simple, 1 Challenging, 2 Complex (Parks Canada ATES v1-04, technical model).
 # ATES is meant for terrain at route scale, so each 30 m cell is rated from the terrain within
@@ -246,12 +269,14 @@ layers = {
     "crest": u8(crest * 255),
     "ates": ates.astype(np.uint8),
     "glac": glac,
+    "forest": forest,
     "hill": u8(hs * 255),
 }
 
 meta = dict(W=W, H=H, res=RES, lonW=LON_W, latN=LAT_N, mx=MX, my=MY,
             btlTop=BTL_TOP, tlTop=TL_TOP, alphaDeg=24.0,
-            source="USGS 3DEP 1 arc-second DEM tile n51w123 (public domain)", glaciers=n_gl)
+            source="USGS 3DEP 1 arc-second DEM tile n51w123 (public domain)", glaciers=n_gl,
+            forestSource="ESA WorldCover 10 m 2021 v200 (CC BY 4.0)" if n_fc is not None else None, forestShare=n_fc)
 blob = {"meta": meta}
 for k, a in layers.items():
     raw = a.tobytes()

@@ -411,6 +411,7 @@ a{color:var(--gold2)}
         <li><b>Release areas:</b> fuzzy slope membership peaking near 40° (about 0.5 at 29° and 51°), reduced on very rough terrain and below treeline.</li>
         <li><b>Runout exposure:</b> energy-line propagation downhill from release areas using a <code>24°</code> travel angle above treeline and <code>28°</code> below (forest friction proxy). This catches valley floors and lakeshores under big slopes.</li>
         <li><b>Glaciers:</b> OpenStreetMap glacier outlines (natural=glacier), drawn as a blue outline with light hatching on both map layers. They raise the ATES class: any glacier is at least Challenging, and glacier steeper than 25° is Complex as a stand-in for broken ice and icefalls, which are not mapped. Glaciers do not change the avalanche risk index, because crevasse hazard is not avalanche hazard. OSM outlines can be out of date as glaciers retreat.</li>
+        <li><b>Forest:</b> tree cover from ESA WorldCover 10 m (2021, class "Tree cover"), drawn as a dark green outline with hatching on both map layers. A 30 m map cell counts as forest when at least half of the 10 m pixels in it are tree cover. Forest is drawn only: the risk index and ATES still use the elevation stand-in for forest (below 1500 m forested, 1500 to 1900 m partly, above 1900 m open). Clearings, cut blocks or burns since 2021 are not shown, and open glades still count as forest if most of the cell is trees.</li>
         <li><b>Terrain traps:</b> gullies (concave curvature), cliffs (&gt;50°), and abrupt flats below steep slopes.</li>
         <li><b>ATES class:</b> the three classes of the Parks Canada Avalanche Terrain Exposure Scale (technical model v1-04): Simple, Challenging, Complex. ATES rates terrain at route scale, so each 30 m cell is rated from the terrain within about 150 m. The scale's italic "default" descriptors force a class or higher:
           <ul>
@@ -499,6 +500,7 @@ a{color:var(--gold2)}
                 <li>Avalanche Canada Mountain Information Network</li>
         <li>Avalanche Canada public forecast API (Sea-to-Sky forecast region)</li>
         <li>Trails, peaks and glacier outlines: © OpenStreetMap contributors (ODbL), via the Overpass API</li>
+        <li>Forest: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0)</li>
         <li>Incident history: Avalanche Canada incident reports and news reports linked in the list</li>
         <li>3D rendering: three.js (MIT licence)</li>
         <li>Statham et al. (2018) Conceptual Model of Avalanche Hazard; Larsen et al. (2020) AutoATES; Veitinger et al. (2016) PRA fuzzy model</li>
@@ -571,7 +573,7 @@ async function gunzip(b64){
 async function loadTerrain(){
   const m=TERRAIN.meta;
   const out={...m, N:m.W*m.H};
-  const keys=['elev','slope','aspect','pra','runout','trap','crest','ates','hill'].concat(TERRAIN.glac?['glac']:[]);
+  const keys=['elev','slope','aspect','pra','runout','trap','crest','ates','hill'].concat(TERRAIN.glac?['glac']:[]).concat(TERRAIN.forest?['forest']:[]);
   for(const k of keys){
     const u=await gunzip(TERRAIN[k]);
     out[k]= k==='elev' ? new Int16Array(u.buffer, u.byteOffset, u.byteLength/2) : u;
@@ -581,6 +583,12 @@ async function loadTerrain(){
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x; if(!g[i]) continue;
       if(x===0||y===0||x===W-1||y===H-1||!g[i-1]||!g[i+1]||!g[i-W]||!g[i+W]) e[i]=1;}
     out.gedge=e;
+  }
+  if(out.forest){ // forest edge cells for the outline
+    const W=out.W,H=out.H,f=out.forest,e=new Uint8Array(W*H);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x; if(!f[i]) continue;
+      if(x===0||y===0||x===W-1||y===H-1||!f[i-1]||!f[i+1]||!f[i-W]||!f[i+W]) e[i]=1;}
+    out.fedge=e;
   }
   return out;
 }
@@ -701,6 +709,9 @@ function renderBase(){
         const k=G.ates[cy*G.W+Math.min(G.W-1,gx|0)]; if(atesRGB[k]){col=atesRGB[k]; al=k===2?0.55:0.45;}
       }
       if(col){r=r*(1-al)+col[0]*al; g=g*(1-al)+col[1]*al; b=b*(1-al)+col[2]*al;}
+      if(G.forest){ const fi=cy*G.W+Math.min(G.W-1,gx|0);
+        if(G.fedge[fi]){ r=r*0.2+12; g=g*0.2+80; b=b*0.2+28; }                                    // solid outline
+        else if(G.forest[fi]&&((px-py+7000)%6<2)){ r=r*0.3+12; g=g*0.3+85; b=b*0.3+30; } }       // 2 px hatch, opposite direction to glaciers
       if(G.glac){ const gi=cy*G.W+Math.min(G.W-1,gx|0);
         if(G.gedge[gi]){ r=r*0.15+25; g=g*0.15+150; b=b*0.15+215; }                 // outline
         else if(G.glac[gi]&&((px+py)%7===0)){ r=r*0.45+60; g=g*0.45+150; b=b*0.45+210; } } // light hatch
@@ -1052,7 +1063,7 @@ function describeCell(i){
   const F=factorsAt(i);
   return `<b>${CLS[clsOf(F.score)].n}</b> · index ${F.score.toFixed(0)}<br>`+
     `${F.z} m · ${F.s}° · ${ASP[F.sec]} aspect · ${F.band.toUpperCase()}<br>`+
-    `ATES: ${ATES[G.ates[i]].n}${G.glac&&G.glac[i]?' · glacier':''} · angle factor ×${F.fA.toFixed(2)}<br>`+
+    `ATES: ${ATES[G.ates[i]].n}${G.glac&&G.glac[i]?' · glacier':''}${G.forest&&G.forest[i]?' · forest':''} · angle factor ×${F.fA.toFixed(2)}<br>`+
     `<span class="muted">Release ${(F.p*100|0)}% · Runout ${(F.r*100|0)}% · Trap ${(F.t*100|0)}%</span>`;
 }
 function showProbe(sx,sy,html,active){
@@ -1107,7 +1118,7 @@ function renderLegend(){
   } else {
     el.innerHTML=`<div class="t">ATES terrain class</div><div class="row">${ATES.map(c=>`<span class="k"><span class="sw" style="background:${c.c}"></span>${c.n}</span>`).join('')}</div>`;
   }
-  el.innerHTML+=`<div class="row" style="margin-top:6px">${G&&G.glac?'<span class="k"><span class="sw" style="background:repeating-linear-gradient(45deg,#cfe6f7 0 3px,#3c9ad8 3px 4px);border:2px solid #1996D7"></span>Glacier</span>':''}${S.showRuns?'<span class="k"><span class="lsw"></span>Ski run</span><span class="k"><span class="lsw lift"></span>Lift</span>':''}<span class="k"><span class="lsw route"></span>Route</span></div>`;
+  el.innerHTML+=`<div class="row" style="margin-top:6px">${G&&G.glac?'<span class="k"><span class="sw" style="background:repeating-linear-gradient(45deg,#cfe6f7 0 3px,#3c9ad8 3px 4px);border:2px solid #1996D7"></span>Glacier</span>':''}${G&&G.forest?'<span class="k"><span class="sw" style="background:repeating-linear-gradient(-45deg,#e4ece4 0 2px,#1e5a2a 2px 4px);border:2px solid #164a20"></span>Forest</span>':''}${S.showRuns?'<span class="k"><span class="lsw"></span>Ski run</span><span class="k"><span class="lsw lift"></span>Lift</span>':''}<span class="k"><span class="lsw route"></span>Route</span></div>`;
 }
 document.querySelectorAll('#layerSeg button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#layerSeg button').forEach(x=>x.classList.toggle('on',x===b));
