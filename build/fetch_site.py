@@ -62,6 +62,10 @@ def dem():
         dst.write(z, 1)
     json.dump({"source": src_url}, open(os.path.join(OUT, "dem_source.json"), "w"))
 
+def save(path, data):
+    # download first, then write: a failed download must not empty the existing file
+    open(path, "wb").write(data)
+
 def overpass(q):
     for attempt in range(3):
         for ep in ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
@@ -90,10 +94,10 @@ def worldcover():
     import rasterio
     from rasterio.windows import from_bounds
     pad = 0.01
-    lat0, lon0 = int(math.floor((S - pad) / 3) * 3), int(math.floor((W - pad) / 3) * 3)
+    lat0, lon0 = int(math.floor(S / 3) * 3), int(math.floor(W / 3) * 3)
     tiles = []
-    for la in range(lat0, int(math.floor((N + pad) / 3) * 3) + 1, 3):
-        for lo in range(lon0, int(math.floor((E + pad) / 3) * 3) + 1, 3):
+    for la in range(lat0, int(math.floor(N / 3) * 3) + 1, 3):
+        for lo in range(lon0, int(math.floor((E - 1e-9) / 3) * 3) + 1, 3):
             tiles.append(f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}")
     if len(tiles) != 1:
         raise RuntimeError(f"study area spans several WorldCover tiles: {tiles}")
@@ -101,7 +105,8 @@ def worldcover():
     url = f"https://esa-worldcover.s3.eu-central-1.amazonaws.com/{key}"
     log.append(f"     worldcover: {url}")
     with rasterio.open("/vsicurl/" + url) as src:
-        win = from_bounds(W - pad, S - pad, E + pad, N + pad, src.transform).round_offsets().round_lengths()
+        tb = src.bounds  # keep the padded window inside this tile
+        win = from_bounds(max(W - pad, tb.left), max(S - pad, tb.bottom), min(E + pad, tb.right), min(N + pad, tb.top), src.transform).round_offsets().round_lengths()
         a = src.read(1, window=win)
         prof = src.profile.copy()
         prof.update(width=a.shape[1], height=a.shape[0], transform=src.window_transform(win),
@@ -142,20 +147,20 @@ def weather():
     u = ("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
         "latitude": LAT, "longitude": LON, "hourly": hv, "past_days": 61, "forecast_days": 2,
         "timezone": "America/Edmonton", "models": "best_match"}))
-    open(os.path.join(OUT, "weather_60d.json"), "wb").write(get(u))
+    save(os.path.join(OUT, "weather_60d.json"), get(u))
     # ERA5 for the same window, used to check the forecast-model archive
     import datetime as dt
     end = dt.date.today() - dt.timedelta(days=6); start = dt.date.today() - dt.timedelta(days=61)
     u2 = ("https://archive-api.open-meteo.com/v1/archive?" + urllib.parse.urlencode({
         "latitude": LAT, "longitude": LON, "start_date": start.isoformat(), "end_date": end.isoformat(),
         "hourly": "temperature_2m,precipitation,snowfall,wind_speed_10m,wind_direction_10m", "timezone": "America/Edmonton"}))
-    open(os.path.join(OUT, "weather_era5.json"), "wb").write(get(u2))
+    save(os.path.join(OUT, "weather_era5.json"), get(u2))
 
 def avcan():
     for u in [f"https://api.avalanche.ca/forecasts/en/products/point?lat={LAT}&long={LON}",
               f"https://avcan-services-api.prod.avalanche.ca/forecasts/en/products/point?lat={LAT}&long={LON}"]:
         try:
-            open(os.path.join(OUT, "avcan_point.json"), "wb").write(get(u)); return
+            save(os.path.join(OUT, "avcan_point.json"), get(u)); return
         except Exception as e:
             log.append(f"     avcan point failed {u}: {e!r}")
     raise RuntimeError("avcan point unreachable")
