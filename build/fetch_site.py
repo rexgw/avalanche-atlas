@@ -4,6 +4,7 @@ Writes to build/data/<SITE>/:
   dem.tif           USGS 1 arc-second DEM cropped to the study area (public domain)
   osm_paths.json    OpenStreetMap trails and roads in the study area (ODbL, via Overpass)
   glaciers.json     OpenStreetMap glacier outlines (natural=glacier, ODbL, via Overpass)
+  worldcover.tif    ESA WorldCover 10 m 2021 land-cover classes (10 = tree cover), CC BY 4.0
   weather_60d.json  Open-Meteo hourly weather, 61 past days + 2 forecast days (snapshot fallback)
   avcan_point.json  Avalanche Canada forecast product for the site point
   avcan_stations.json, station_<id>.json  Avalanche Canada weather stations near the area
@@ -82,6 +83,38 @@ out geom;"""
     els = json.loads(raw).get("elements", [])
     log.append(f"     glaciers: {len(els)} elements")
     open(os.path.join(OUT, "glaciers.json"), "wb").write(raw)
+
+def worldcover():
+    # ESA WorldCover 10 m v200 (2021), CC BY 4.0, public bucket s3://esa-worldcover (eu-central-1).
+    # Tiles are 3 x 3 degrees, named by their south-west corner. Saves the class map clipped to the study area.
+    import rasterio
+    from rasterio.windows import from_bounds
+    pad = 0.01
+    lat0, lon0 = int(math.floor((S - pad) / 3) * 3), int(math.floor((W - pad) / 3) * 3)
+    tiles = []
+    for la in range(lat0, int(math.floor((N + pad) / 3) * 3) + 1, 3):
+        for lo in range(lon0, int(math.floor((E + pad) / 3) * 3) + 1, 3):
+            tiles.append(f"{'N' if la >= 0 else 'S'}{abs(la):02d}{'E' if lo >= 0 else 'W'}{abs(lo):03d}")
+    if len(tiles) != 1:
+        raise RuntimeError(f"study area spans several WorldCover tiles: {tiles}")
+    key = f"v200/2021/map/ESA_WorldCover_10m_2021_v200_{tiles[0]}_Map.tif"
+    url = f"https://esa-worldcover.s3.eu-central-1.amazonaws.com/{key}"
+    log.append(f"     worldcover: {url}")
+    with rasterio.open("/vsicurl/" + url) as src:
+        win = from_bounds(W - pad, S - pad, E + pad, N + pad, src.transform).round_offsets().round_lengths()
+        a = src.read(1, window=win)
+        prof = src.profile.copy()
+        prof.update(width=a.shape[1], height=a.shape[0], transform=src.window_transform(win),
+                    compress="deflate", tiled=False, blockxsize=None, blockysize=None)
+    import numpy as np
+    vals, cnt = np.unique(a, return_counts=True)
+    share = {int(v): round(float(c) / a.size, 3) for v, c in zip(vals, cnt)}
+    log.append(f"     worldcover classes (share): {share}")
+    with rasterio.open(os.path.join(OUT, "worldcover.tif"), "w", **{k: v for k, v in prof.items() if v is not None}) as dst:
+        dst.write(a, 1)
+    json.dump({"source": url, "product": "ESA WorldCover 10 m 2021 v200", "license": "CC BY 4.0",
+               "attribution": "ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+               "class_share": share}, open(os.path.join(OUT, "worldcover_source.json"), "w"), indent=1)
 
 def osm():
     q = f"""[out:json][timeout:120];
@@ -170,7 +203,7 @@ def stations():
                 log.append(f"     station {sid} {s.get('name')} {d:.1f} km ok in {len(chunks)} chunks")
 
 only = sys.argv[1:] or ["dem", "osm", "weather", "avcan point", "stations"]
-for name, fn in [("dem", dem), ("osm", osm), ("glaciers", glaciers), ("weather", weather), ("avcan point", avcan), ("stations", stations)]:
+for name, fn in [("dem", dem), ("osm", osm), ("glaciers", glaciers), ("worldcover", worldcover), ("weather", weather), ("avcan point", avcan), ("stations", stations)]:
     if name not in only: continue
     step(name, fn)
 open(os.path.join(OUT, "fetch_log.txt"), "a").write("\n".join(log) + "\n")
